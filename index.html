@@ -15,7 +15,13 @@
 </head>
 <body>
 <canvas id="tank"></canvas>
-<div id="boot"><h1>Fish friends</h1></div>
+<div id="boot"><h1></h1></div>
+<script>
+// Before the game itself arrives: the title in the language the player used last.
+(function () { var l; try { l = JSON.parse(localStorage.getItem('fish-friends-1')).lang; } catch (e) { /* first visit */ }
+  if ((l || navigator.language || '').slice(0, 2) === 'he') { document.documentElement.lang = 'he'; document.documentElement.dir = 'rtl'; document.title = 'חברים דגים'; }
+  document.querySelector('#boot h1').textContent = document.title; })();
+</script>
 <header id="top"></header>
 <p id="hint"></p>
 <div id="card" role="group"></div>
