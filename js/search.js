@@ -29,6 +29,7 @@ function fish(r, he) {
   return { id: r.id, sci: r.name, name: own || en || r.name, en, seen: r.observations_count, extinct: r.extinct, photo: free(r.default_photo) };
 }
 
+import { menuFor } from './food.js';
 // Gives the fish for a search, one batch at a time, as { list, more }.
 export async function* find(q, he) {
   const locale = he ? 'he' : 'en', seen = new Set(), tries = forms(q), key = tries.map(clean);
@@ -66,6 +67,14 @@ export async function photos(list) {
   for (const f of need()) f.photo = null;
 }
 
+const SKIP = /\/(28759840|28759828)\//; // photos with a knife beside the fish
+// Every photo of a fish that may be changed and reused: first the chosen ones, then (far) the best sightings.
+export async function pool(f, far) {
+  const ok = p => { const x = free(p); return x && !/nd/.test(x.lic) ? x : null; }; let l;
+  if (far) l = (await get('observations', { taxon_id: f.id, photo_licensed: 'true', quality_grade: 'research', order_by: 'votes', per_page: 40 })).results.flatMap(o => o.photos.slice(0, 2).map(ok)).slice(0, 18);
+  else l = [f.photo && !/nd/.test(f.photo.lic) ? f.photo : null, ...((await get('taxa/' + f.id)).results[0].taxon_photos || []).map(x => ok(x.photo)).slice(0, 12)];
+  const seen = new Set(); return l.filter(p => p && !SKIP.test(p.url) && !seen.has(p.url) && seen.add(p.url));
+}
 const text = h => new DOMParser().parseFromString(h || '', 'text/html').body.textContent.replace(/\s+([,.])/g, '$1').replace(/\(\s*[;,]?\s*\)/g, '').replace(/\s+/g, ' ').trim();
 // The start of the Hebrew Wikipedia article, which can usually be found by the scientific name. Nothing if there is none.
 async function hebrew(sci) {
@@ -83,7 +92,8 @@ export async function about(f, he) {
     const w = await hebrew(f.sci); if (w) { [words, url] = w; lang = 'he'; } else { const e = await ask('en'); words = text(e.wikipedia_summary); url = e.wikipedia_url; }
   }
   const fam = (r.ancestors || []).find(a => a.rank === 'family'), iucn = (r.conservation_statuses || []).find(c => /iucn/i.test(c.authority || '') && !c.place);
-  const d = { words, lang, url: /^https?:\/\/[a-z]+\.wikipedia\.org\//.test(url || '') ? url : '', family: fam && (fam.preferred_common_name || fam.english_common_name || fam.name), status: iucn?.iucn };
+  const d = { words, lang, url: /^https?:\/\/[a-z]+\.wikipedia\.org\//.test(url || '') ? url : '', family: fam && (fam.preferred_common_name || fam.english_common_name || fam.name), status: iucn?.iucn, groups: [...(r.ancestors || []).map(a => a.name), r.name], big: (r.ancestor_ids || []).includes(47273) };
+  d.menu = menuFor(f.id, d.groups);
   const n = fish(r, he); if (!he || /[א-ת]/.test(n.name)) d.name = n.name;
   if (!f.photo) await photos([f]);
   return d;

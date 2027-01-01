@@ -1,0 +1,17 @@
+// Finds a fish, brings it to the tank, plays as it, and reloads: node tests/wild.cjs [folder for screenshots]
+const { chromium } = require('playwright'), assert = require('assert'), URL = process.env.URL || 'http://localhost:8123/', out = process.argv[2];
+const sizes = { phone: [{ viewport: { width: 375, height: 740 }, isMobile: true, hasTouch: true, locale: 'he-IL' }, 'מורנה'], land: [{ viewport: { width: 780, height: 360 }, isMobile: true, hasTouch: true, locale: 'en-US' }, 'great white shark'], pc: [{ viewport: { width: 1440, height: 850 }, locale: 'en-US' }, 'swordfish'] };
+async function run(b, name, [opt, q]) {
+  const c = await b.newContext(opt), p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
+  const shot = async n => out && p.screenshot({ path: `${out}/${name}-${n}.png` }), $ = s => p.locator(s).first(), ready = () => p.waitForFunction(() => window.__fish);
+  const fits = async w => assert.deepEqual(await p.evaluate(() => { const r = []; for (const e of document.querySelectorAll('#result button,#sheet .in button')) { const q = e.getBoundingClientRect(); if (q.width && (q.height < 43 || q.right > innerWidth + 1 || q.left < -1)) r.push(e.textContent); } return r; }), [], `${name} ${w}`);
+  await p.goto(URL); await ready(); await $('#nav [data-v=book]').click(); await p.waitForTimeout(400); await $('#fq').fill(q); await p.waitForSelector('#found [data-act=make]', { timeout: 20000 }); await p.waitForTimeout(500); await fits('found');
+  const t0 = Date.now(); await $('#found [data-act=make]').click(); await p.waitForTimeout(1500); await shot('w1'); await p.waitForSelector('#mk ~ *, #result [data-act=addit]', { timeout: 60000 }); const took = Date.now() - t0; await p.waitForTimeout(400); await shot('w2'); await fits('maker');
+  await $('[data-act=turnit]').click(); await $('[data-act=turnit]').click(); await $('[data-act=addit]').click(); await p.waitForFunction(() => __fish.st.fish.length === 4); await p.waitForTimeout(700); await shot('w3');
+  await $('#found [data-act=make]').click(); assert.equal(await p.evaluate(() => __fish.st.fish.length), 5, 'a second one is instant');
+  await $('#found [data-act=found]').click(); await p.waitForSelector('.eats', { timeout: 20000 }); await p.waitForTimeout(500); await p.evaluate(() => document.querySelector('.art .eats').scrollIntoView({ block: 'center' })); await shot('w4'); await fits('page');
+  await $('#sheet [data-act=close]').click(); await p.waitForTimeout(400); await $('#nav [data-v=fish]').click(); await p.waitForTimeout(500); await shot('w5'); await p.locator('#sheet [data-act=pick]').last().click(); await p.waitForTimeout(300); await $('#card [data-act=be]').click(); await p.waitForTimeout(3500); await shot('w6'); await p.waitForTimeout(3500); await shot('w7'); await $('#hud [data-act=quit]').click();
+  await p.waitForTimeout(500); await p.reload(); await ready(); assert.equal(await p.evaluate(() => __fish.st.fish.filter(f => f.sp[0] === 'w').length), 2, 'kept after a reload'); await p.waitForTimeout(600); await shot('w8');
+  assert.deepEqual(errs, [], name); console.log(name, 'wild ok, cut in', took, 'ms'); await c.close();
+}
+(async () => { const b = await chromium.launch(); const r = await Promise.allSettled(Object.entries(sizes).map(([n, o]) => run(b, n, o))); await b.close(); for (const x of r) if (x.reason) { console.error(x.reason.message.slice(0, 900)); process.exitCode = 1; } })();

@@ -1,11 +1,13 @@
 import { FISH, IDS } from './data.js';
 import { st, save, saveNow, load, newFish, MAX } from './state.js';
 import { t, tx, raw, setLang } from './strings.js';
-import { still, decorStill, DECOR, THEMES, loadPictures } from './art.js';
+import { still, drawFish, setPicture, decorStill, DECOR, THEMES, loadPictures } from './art.js';
 import { PHOTOS } from './photos.js';
 import { find, photos, about, size } from './search.js';
+import { WILD, key, loadWild, adopt, Pictures, turned } from './wild.js';
+import { foodSrc, OWN } from './food.js';
 import * as T from './tank.js';
-import { dash, race, hide } from './games.js';
+import { dash, race, hide, menuOf } from './games.js';
 import { sfx } from './sound.js';
 
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -30,10 +32,12 @@ function earn(n) { st.pearls += n; save(); chrome(); }
 
 const LIC = { 'cc-by': ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'], cc0: ['CC0', 'https://creativecommons.org/publicdomain/zero/1.0/'] };
 const credit = k => { const [by, lic, url] = PHOTOS[k]; return `${t('photo')}: <a href="${url}" target="_blank" rel="noopener"><bdi>${esc(by)}</bdi></a>, <a href="${LIC[lic][1]}" target="_blank" rel="noopener" dir="ltr">${LIC[lic][0]}</a>`; };
+// The fish's own menu in pictures, its special food first.
+const eats = m => `<h3>${t('eats')}</h3><div class="eats">${m.map((k, i) => `<span class="${i ? '' : 'best'}"><i><img src="${foodSrc(k)}" alt=""></i><b>${raw('foods')[k]}</b>${i ? '' : `<small>${t('special')}</small>`}</span>`).join('')}</div>`;
 const views = {
   fish: () => [t('myfish'), `<p>${t('choose', MAX, st.fish.length)}</p>${st.fish.length ? `<div class="chips">${st.fish.map(f => btn('pick', pic(f.sp, 44) + `<bdi>${esc(f.name)}</bdi>`, { v: f.id })).join('')}</div>` : `<p>${t('empty')}</p>`}
     <div class="acts2" style="margin-bottom:14px">${btn('surprise', t('surprise'), { dis: st.fish.length >= MAX })}${btn('clear', t('clear'), { dis: !st.fish.length })}</div>
-    <div class="grid">${IDS.map(s => { const n = count(s), nm = tx(FISH[s].name); return `<div class="fc ${n ? 'has' : ''}">${btn('read', pic(s) + `<b>${nm}</b>`, { cls: 'pic', v: s, aria: `${t('read')}: ${nm}` })}<div class="step">${btn('less', '−', { v: s, dis: !n, aria: `${t('remove')}: ${nm}` })}<span>${n}</span>${btn('more', '+', { cls: 'go', v: s, dis: st.fish.length >= MAX, aria: `${t('add')}: ${nm}` })}</div></div>`; }).join('')}</div>`],
+    <div class="grid">${[...WILD, ...IDS].map(s => { const n = count(s), nm = tx(FISH[s].name); return `<div class="fc ${n ? 'has' : ''}">${btn('read', pic(s) + `<b>${esc(nm)}</b>`, { cls: 'pic', v: s, aria: `${t('read')}: ${nm}` })}<div class="step">${btn('less', '−', { v: s, dis: !n, aria: `${t('remove')}: ${nm}` })}<span>${n}</span>${btn('more', '+', { cls: 'go', v: s, dis: st.fish.length >= MAX, aria: `${t('add')}: ${nm}` })}</div></div>`; }).join('')}</div>`],
   book: () => {
     const back = () => { page = null; hush(); show('book'); };
     if (!page) return [t('book'), `<input id="fq" data-k="fq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="60" dir="auto" aria-label="${t('search')}" placeholder="${t('searchph')}" value="${esc(Q.q)}"><div id="found">${results()}</div>`];
@@ -41,7 +45,7 @@ const views = {
     const f = FISH[page], i = IDS.indexOf(page), n = IDS.length;
     return [t('book'), `<article class="art"><div class="hero">${pic(page, 330)}</div><small class="by">${credit(page)}</small><h2>${tx(f.name)}</h2><em lang="la" dir="ltr">${f.sci}</em>
       <div class="acts2">${btn('add1', t('add' + 'tank'), { cls: 'go', v: page, dis: st.fish.length >= MAX })}${'speechSynthesis' in window ? btn('speak', t(speaking ? 'stop' : 'listen')) : `<span></span>`}</div><p>${t('intank', count(page))}</p>
-      <dl>${['size', 'life', 'home', 'food', 'pals'].map(k => `<dt>${t(k)}</dt><dd>${tx(f[k])}</dd>`).join('')}</dl><h3>${t('didyou')}</h3><ul>${f.facts.map(x => `<li>${tx(x)}</li>`).join('')}</ul>
+      <dl>${['size', 'life', 'home', 'food', 'pals'].map(k => `<dt>${t(k)}</dt><dd>${tx(f[k])}</dd>`).join('')}</dl>${eats(OWN[page])}<h3>${t('didyou')}</h3><ul>${f.facts.map(x => `<li>${tx(x)}</li>`).join('')}</ul>
       <div class="acts2">${btn('turn', t('prev'), { v: IDS[(i + n - 1) % n], k: 'prev' })}${btn('turn', t('next'), { v: IDS[(i + 1) % n], k: 'next' })}</div></article>`, back];
   },
   play: () => {
@@ -55,14 +59,15 @@ const views = {
   },
   tank: () => [t('tank'), `<h3>${t('water')}</h3><div class="seg">${Object.keys(THEMES).map(k => btn('theme', t(k), { v: k, press: st.theme === k })).join('')}</div><h3>${t('lights')}</h3><div class="seg">${btn('night', t('day'), { v: 0, press: !st.night })}${btn('night', t('night'), { v: 1, press: st.night })}</div>
     <h3>${t('decor')}</h3><p>${t('decord')} <span class="cost">${st.pearls}</span></p><div class="grid">${Object.keys(DECOR).map(k => `<div class="dec"><canvas data-dec="${k}"></canvas><b>${t(k)}</b>${st.own[k] ? btn('decor', t(st.decor[k] ? 'on' : 'off'), { v: k, press: !!st.decor[k] }) : btn('buy', `<span class="cost">${DECOR[k].cost}</span>`, { v: k, aria: `${t(k)}, ${DECOR[k].cost} ${t('pearls')}` })}</div>`).join('')}</div>
-    <h3>${t('photos')}</h3><p>${t('photosd')}</p><ul class="credits">${Object.keys(PHOTOS).map(k => `<li><i dir="ltr">${PHOTOS[k][3]}</i> ${credit(k)}</li>`).join('')}</ul>`],
+    <h3>${t('photos')}</h3><p>${t('photosd')}</p><ul class="credits">${Object.keys(PHOTOS).map(k => `<li><i dir="ltr">${PHOTOS[k][3]}</i> ${credit(k)}</li>`).join('')}${WILD.map(k => `<li><i dir="ltr">${esc(FISH[k].sci)}</i> ${photoBy(FISH[k].wild.photo)}</li>`).join('')}</ul>`],
 };
 // ---- Searching for any fish in the book ------------------------------------
 const Q = { q: '', list: [], more: false, state: '', run: 0, gen: null, top: 0 };
 const lic = c => c === 'pd' ? ['Public domain', 'https://creativecommons.org/publicdomain/mark/1.0/'] : LIC[c] || [c.toUpperCase().replace('-', ' ') + ' 4.0', `https://creativecommons.org/licenses/${c.slice(3)}/4.0/`];
-const local = s => `<div class="fc ${st.read[s] ? 'has' : ''}">${btn('read', pic(s) + `<b>${tx(FISH[s].name)}</b>`, { cls: 'pic', v: s })}</div>`;
+const local = s => `<div class="fc ${st.read[s] ? 'has' : ''}">${btn('read', pic(s) + `<b>${tx(FISH[s].name)}</b>`, { cls: 'pic', v: s })}${btn('own1', t('totank'), { v: s, cls: 'go small' })}</div>`;
 const shot = (f, s) => f.photo ? `<img src="${esc(size(f.photo, s))}" alt="" loading="lazy" decoding="async">` : `<span class="none">${f.photo === null ? t('nophoto') : ''}</span>`;
-const wild = f => `<div class="fc ${st.found[f.id] ? 'has' : ''}">${btn('found', shot(f, 'small') + `<b><bdi>${esc(f.name)}</bdi></b>${f.name === f.sci ? '' : `<em lang="la" dir="ltr">${esc(f.sci)}</em>`}`, { cls: 'pic', v: f.id })}</div>`;
+const wild = f => `<div class="fc ${st.found[f.id] ? 'has' : ''}">${btn('found', shot(f, 'small') + `<b><bdi>${esc(f.name)}</bdi></b>${f.name === f.sci ? '' : `<em lang="la" dir="ltr">${esc(f.sci)}</em>`}`, { cls: 'pic', v: f.id })}${btn('make', t('totank'), { v: f.id, cls: 'go small' })}</div>`;
+const photoBy = p => { const L = lic(p.lic); return `${t('photo')}: <a href="${esc(p.link)}" target="_blank" rel="noopener"><bdi>${esc(p.by)}</bdi></a>, <a href="${esc(L[1])}" target="_blank" rel="noopener" dir="ltr">${esc(L[0])}</a>`; };
 // Our own fish that fit the words come first.
 const mine = q => { const w = q.toLowerCase().trim(); return IDS.filter(s => [...FISH[s].name, FISH[s].sci].some(n => n.toLowerCase().includes(w))); };
 function results() {
@@ -95,13 +100,37 @@ async function openFound(f) {
   if (!p.state && !st.found[f.id]) { st.found[f.id] = 1; earn(1); toast(t('got1')); }
 }
 function foundPage(f) {
-  const i = f.info, row = (k, v) => v ? `<dt>${t(k)}</dt><dd>${v}</dd>` : '', L = f.photo && lic(f.photo.lic);
-  return `<article class="art"><div class="photo">${shot(f, 'large')}</div>${f.photo ? `<small class="by">${t('photo')}: <a href="${esc(f.photo.link)}" target="_blank" rel="noopener"><bdi>${esc(f.photo.by)}</bdi></a>, <a href="${esc(L[1])}" target="_blank" rel="noopener" dir="ltr">${esc(L[0])}</a></small>` : ''}<h2><bdi>${esc(f.name)}</bdi></h2><em lang="la" dir="ltr">${esc(f.sci)}</em>
+  const i = f.info, row = (k, v) => v ? `<dt>${t(k)}</dt><dd>${v}</dd>` : '', k = key(f.id), n = count(k);
+  const words = i?.words && 'speechSynthesis' in window ? btn('speak', t(speaking ? 'stop' : 'listen'), { cls: FISH[k] ? 'wide' : '' }) : '<span></span>';
+  return `<article class="art"><div class="photo">${shot(f, 'large')}</div>${f.photo ? `<small class="by">${photoBy(f.photo)}</small>` : ''}<h2><bdi>${esc(f.name)}</bdi></h2><em lang="la" dir="ltr">${esc(f.sci)}</em>
     ${f.state ? `<p class="tail" role="status">${t(f.state === 'busy' ? 'loadfish' : 'offline')}</p>${f.state === 'error' ? btn('reopen', t('retry'), { cls: 'go wide' }) : ''}` : `
+    <div class="acts2">${btn('make', t('addtank'), { cls: 'go', v: f.id, dis: st.fish.length >= MAX })}${FISH[k] ? btn('remake', t('newpic'), { v: f.id }) : words}</div>${n ? `<p>${t('intank', n)}</p>` : ''}
     <div class="words"${i.words ? ` lang="${i.lang}" dir="${i.lang === 'he' ? 'rtl' : 'ltr'}"` : ''}>${i.words ? esc(i.words) : t('notext', `<em lang="la" dir="ltr">${esc(f.sci)}</em>`)}</div>
     ${i.words ? `<small class="by">${st.lang === 'he' && i.lang === 'en' ? t('entext') + ' ' : ''}${i.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener">${t('source')}</a>` : t('source')}, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener" dir="ltr">CC BY-SA 4.0</a></small>` : ''}
-    ${i.words && 'speechSynthesis' in window ? btn('speak', t(speaking ? 'stop' : 'listen'), { cls: 'wide' }) : ''}
-    <dl>${row('enname', f.en && f.en !== f.name && `<bdi>${esc(f.en)}</bdi>`)}${row('family', i.family && `<bdi>${esc(i.family)}</bdi>`)}${row('state', f.extinct ? t('gone') : raw('iucn')[i.status])}${row('seen', f.seen ? t('seenn', f.seen.toLocaleString()) : '')}</dl>`}</article>`;
+    ${FISH[k] ? words : ''}
+    <dl>${row('enname', f.en && f.en !== f.name && `<bdi>${esc(f.en)}</bdi>`)}${row('family', i.family && `<bdi>${esc(i.family)}</bdi>`)}${row('state', f.extinct ? t('gone') : raw('iucn')[i.status])}${row('seen', f.seen ? t('seenn', f.seen.toLocaleString()) : '')}</dl>${eats(i.menu)}`}</article>`;
+}
+// ---- Bringing a searched fish to the tank ----------------------------------
+let mk = null;
+const findFish = id => Q.list.find(f => f.id === +id) || (page?.id === +id ? page : null) || FISH[key(id)]?.wild;
+async function make(f) {
+  if (st.fish.length >= MAX && !FISH[key(f.id)]) return toast(t('full'));
+  const m = mk = { f, tries: 0, state: 'busy', pics: new Pictures(f) }; maker();
+  try { m.info = f.info?.menu ? f.info : await about(f, st.lang === 'he'); m.pics.expect(m.info.groups); await nextPic(m); } catch { if (mk === m) { m.state = 'error'; maker(); } }
+}
+async function nextPic(m) { m.state = 'busy'; maker(); const p = await m.pics.next(n => { m.tries = n; if (mk === m) $('mkn').textContent = t('trying', n); }); if (mk !== m) return; m.pic = p; m.state = p ? 'ready' : 'none'; if (p) setPicture('try', p.canvas); maker(); }
+function maker() {
+  const m = mk, s = m.state; if (!m) return;
+  box(`<div class="box maker"><div class="hd"><h2 id="res-title"><bdi>${esc(m.f.name)}</bdi></h2>${btn('done', ic('x'), { cls: 'icon', aria: t('close') })}</div><div class="hero stage${s === 'busy' ? ' busy' : ''}">${m.pic ? '<canvas id="mk" width="720" height="540"></canvas>' : m.f.photo && s === 'busy' ? `<img src="${esc(size(m.f.photo, 'medium'))}" alt="">` : ''}</div>
+    <p role="status">${s === 'busy' ? `${t('working')}<br><span id="mkn">${t(m.tries ? 'trying' : 'first', m.tries)}</span>` : t(s === 'ready' ? (m.pic.bubble ? 'bubbled' : 'ready') : s === 'none' ? 'nopic' : 'cutfail')}</p>${s === 'busy' ? '<div class="bar run"><i></i></div>' : ''}
+    ${s === 'ready' ? `<small class="by">${photoBy(m.pic.photo)}</small><div class="acts2">${btn('turnit', t('turnit'))}${btn('otherpic', t('other'))}</div>${btn('addit', t('addit'), { cls: 'go wide' })}` : s === 'error' ? btn('remakeit', t('retry'), { cls: 'go wide' }) : ''}</div>`);
+  if (s === 'ready') swim();
+}
+// A live preview: the new fish swims on the spot.
+function swim() { const c = $('mk'); if (!c || !mk?.pic) return; const x = c.getContext('2d'), s = performance.now() / 1000; x.clearRect(0, 0, 720, 540); drawFish(x, 'try', 360, 270 + Math.sin(s * 1.5) * 8, 620, { t: s * 5, upright: mk.pic.bubble || mk.pic.upright }); requestAnimationFrame(() => $('mk') === c && swim()); }
+async function addMade() {
+  const m = mk, fresh = !m.again; mk = null; unbox(); const [k, kept] = await adopt(m.f, m.info, m.pic, st.fish.map(f => f.sp));
+  if (fresh) addFish(k); else T.sync(); if (view) show(view); if (!kept) toast(t('notkept')); else if (fresh) toast(t('joined', m.f.name));
 }
 let backFn = null;
 function show(v) {
@@ -138,7 +167,7 @@ function startGame(g) {
   const end = (fn) => (...a) => { if (!ended) { ended = true; leave(); fn(...a); } }; stopGame = () => { ended = true; leave(); };
   if (g === 'dash') {
     const draw = (s, l) => { hud.querySelector('#sc').textContent = s; hud.querySelector('#lv').innerHTML = [0, 1, 2].map(i => heart(i >= l)).join(''); };
-    hud.innerHTML = hudTop('<span id="sc"></span><span id="lv"></span>') + `<div id="tip">${t('dashtip')}</div>`; setTimeout(() => $('tip')?.remove(), 4500);
+    hud.innerHTML = hudTop('<span id="sc"></span><span id="lv"></span>') + `<div id="tip"><div class="eats">${menuOf(me.sp).map((k, i) => `<span class="${i ? '' : 'best'}"><i><img src="${foodSrc(k)}" alt=""></i><b>${raw('foods')[k]}</b>${i ? '' : '<small>+3</small>'}</span>`).join('')}</div>${t('dashtip')}</div>`; setTimeout(() => $('tip')?.remove(), 6000);
     T.setGame(dash(me, draw, end((s, p) => result(g, me.sp, t('over'), s, p))));
   } else if (g === 'hide') {
     hud.innerHTML = hudTop('<span id="sc"></span><span id="rd"></span>'); T.setGame(hide(me, (m, r) => { if (ended) return; $('sc').textContent = m; $('rd').textContent = t('round', r); }, end((s, p) => result(g, me.sp, t('over'), s, p))));
@@ -176,14 +205,17 @@ const act = {
   clear() { const old = st.fish; st.fish = []; after(); toast(t('empty'), () => { st.fish = [...old, ...st.fish].slice(0, MAX); after(); }); }, surprise() { const n = Math.min(5, MAX - st.fish.length); mix(IDS).slice(0, n).forEach(addFish); show('fish'); },
   pick(v) { show(null); card(+v); }, add1(s) { addFish(s); show('book'); },
   found(v) { const f = Q.list.find(f => f.id === +v); keep(); if (f) openFound(f); }, reopen: () => openFound(page), idea(w) { look(w); show('book'); top0(); }, morefish: () => next(Q.run), again1: () => look(Q.q),
-  read(s) { keep(); page = s; show('book'); top0(); if (!st.read[s]) { st.read[s] = 1; earn(2); toast(t('got', 2)); } }, turn(s) { hush(); act.read(s); }, speak,
+  read(s) { keep(); if (FISH[s].wild) { hush(); return openFound(FISH[s].wild); } page = s; show('book'); top0(); if (!st.read[s]) { st.read[s] = 1; earn(2); toast(t('got', 2)); } }, turn(s) { hush(); act.read(s); }, speak,
   mode(v) { st.mode = v; save(); show('play'); if (v === 'follow' && innerWidth < 760) show(null); }, feedall() { T.feedAll(); if (innerWidth < 760) show(null); }, showall() { if (innerWidth < 760) show(null); st.fish.forEach((f, i) => setTimeout(() => T.trick(f.id), i * 110)); },
   game(g) { if (g === 'quiz') return startQuiz(); const ids = st.fish.map(f => f.id); setup.g = g; if (!ids.includes(setup.a)) setup.a = ids[0]; if (!ids.includes(setup.b) || setup.b === setup.a) setup.b = ids.find(i => i !== setup.a); show('setup'); },
   players(n) { setup.n = +n; if (setup.b === setup.a || !by(setup.b)) setup.b = st.fish.find(f => f.id !== setup.a)?.id; show('setup'); }, choose(v) { const [k, id] = v.split(':'); setup[k] = +id; if (setup.a === setup.b) setup.b = st.fish.find(f => f.id !== setup.a)?.id; show('setup'); }, start: () => startGame(setup.g),
   theme(v) { st.theme = v; T.repaint(); save(); show('tank'); }, night(v) { st.night = v === '1'; save(); show('tank'); }, decor(k) { if (st.decor[k]) delete st.decor[k]; else st.decor[k] = 1; T.repaint(); save(); show('tank'); },
   buy(k) { const c = DECOR[k].cost; if (st.own[k]) return; if (st.pearls < c) { sfx.no(); return toast(t('need', c - st.pearls)); } st.pearls -= c; st.own[k] = st.decor[k] = 1; sfx.win(); T.repaint(); save(); show('tank'); },
   feed: () => T.feedOne(sel), trick: () => T.trick(sel), be() { setup.a = sel; startGame('dash'); },
-  quit: () => stopGame?.(), done() { unbox(); quiz = null; }, again(g) { unbox(); g === 'quiz' ? startQuiz() : startGame(g); },
+  own1(s) { if (st.fish.length >= MAX) return toast(t('full')); addFish(s); toast(t('joined', tx(FISH[s].name))); },
+  make(id) { const f = findFish(id), k = key(id); if (!FISH[k]) return f && make(f); if (st.fish.length >= MAX) return toast(t('full')); addFish(k); if (page) show('book'); toast(t('joined', tx(FISH[k].name))); },
+  remake(id) { const f = findFish(id); if (f) { make(f); mk.again = true; } }, remakeit() { const { f, again } = mk; make(f); mk.again = again; }, turnit() { mk.pic = turned(mk.pic); setPicture('try', mk.pic.canvas); }, otherpic() { const m = mk; nextPic(m).catch(() => { if (mk === m) { m.state = 'error'; maker(); } }); }, addit: addMade,
+  quit: () => stopGame?.(), done() { unbox(); quiz = mk = null; }, again(g) { unbox(); g === 'quiz' ? startQuiz() : startGame(g); },
   answer(v) { const ok = v === quiz.qs[quiz.i].a; if (ok) quiz.ok++; ok ? sfx.win() : sfx.no(); ask(v); }, nextq() { if (++quiz.i < quiz.qs.length) return ask(); const n = quiz.ok, a = quiz.qs[0].a; quiz = null; result('quiz', a, t('over'), n, n * 2); },
 };
 function after() { T.sync(); save(); if (view === 'fish' || view === 'play') show(view); if (sel && !by(sel)) closeCard(); }
@@ -192,7 +224,7 @@ addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (stopGame)
 T.setPick(id => { $('hint').classList.add('gone'); if (view) show(null); id ? card(id) : closeCard(); });
 addEventListener('pagehide', saveNow); document.addEventListener('visibilitychange', () => document.hidden && saveNow());
 
-load(); setLang(st.lang); document.title = t('title');
+await loadWild(); load(); setLang(st.lang); document.title = t('title');
 async function begin() {
   const b = $('boot'); b.innerHTML = `<h1>${t('title')}</h1><p>${t('loading')}</p><div class="bar"><i></i></div>`;
   try { await loadPictures(n => { b.querySelector('i').style.width = n * 100 + '%'; }); } catch { b.innerHTML = `<h1>${t('title')}</h1><p>${t('failed')}</p><button class="go">${t('retry')}</button>`; b.querySelector('button').onclick = begin; return; }

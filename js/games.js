@@ -1,15 +1,18 @@
 // Three games on the tank canvas. Each calls done(score, pearls) once when it ends.
 import { FISH } from './data.js';
 import { st } from './state.js';
-import { drawFish, picture } from './art.js';
+import { drawFish, picture, meal } from './art.js';
 import { W, gameBackdrop, scroll, drawBubble, floaties, bubble, shrimp, pop, hearts } from './tank.js';
 import { sfx } from './sound.js';
+import { OWN, FOODS } from './food.js';
 import { t } from './strings.js';
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const sizeNow = make => { let w = W.w, h = W.h, bg = make(); return () => { if (w !== W.w || h !== W.h) { w = W.w; h = W.h; bg = make(); } return bg; }; };
 
+export const menuOf = sp => OWN[sp] || FISH[sp].menu;
+// The player hunts what this kind of fish really eats. Its special food shines brighter and counts 3.
 export function dash(me, hud, done) {
-  const bg = sizeNow(gameBackdrop), things = [], keys = {}; let x = W.w * .25, y = W.h * .5, px = x, py = y, cam = 0, T = 0, next = .5, score = 0, lives = 3, safe = 2, over = false, drag = null, tilt = 0, face = 1;
+  const menu = menuOf(me.sp), danger = menu.includes('jelly') ? ['bag'] : ['jelly', 'jelly', 'bag'], bg = sizeNow(gameBackdrop), things = [], keys = {}; let x = W.w * .25, y = W.h * .5, px = x, py = y, cam = 0, T = 0, next = .5, score = 0, lives = 3, safe = 2, over = false, drag = null, tilt = 0, face = 1;
   const base = clamp(Math.min(W.w, W.h) * .22, 74, 130) * clamp(FISH[me.sp].s, .75, 1.15); hud(score, lives);
   return {
     down(p) { drag = p; if (!p.touch) { px = p.x; py = p.y; } },
@@ -24,17 +27,21 @@ export function dash(me, hud, done) {
       const oy = y; x += (px - x) * Math.min(1, dt * 9); y += (py - y) * Math.min(1, dt * 9); tilt += (clamp((y - oy) / Math.max(dt, .001) * .0016, -.5, .5) - tilt) * Math.min(1, dt * 8);
       if ((next -= dt) < 0 && !over) {
         next = rand(.34, .62) * clamp(1.15 - T * .006, .62, 1.15) * (W.w < 600 ? 1.15 : .85); const r = Math.random(), yy = rand(90, W.floor - 10), X = W.w + 50, bad = Math.min(.46, .2 + T * .005);
-        if (r < bad) things.push({ k: Math.random() < .6 ? 'jelly' : 'bag', x: X, y: yy, r: 27, p: rand(0, 6), s: rand(.85, 1.1) }); else if (r > .955) things.push({ k: 'pearl', x: X, y: yy, r: 15, p: 0, s: 1 }); else { const n = 1 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) things.push({ k: 'shrimp', x: X + i * 56, y: yy, r: 13, p: rand(0, 6), s: 1 }); }
+        if (r < bad) things.push({ bad: 1, k: danger[Math.random() * danger.length | 0], x: X, y: yy, r: 27, p: rand(0, 6), s: rand(.85, 1.1) }); else if (r > .955) things.push({ k: 'pearl', x: X, y: yy, r: 15, p: 0, s: 1 }); else {
+          const k = Math.random() < .42 ? menu[0] : menu[Math.random() * menu.length | 0], [w, most, how] = FOODS[k], n = Math.max(1, Math.ceil(Math.random() * most)), lo = 90, hi = W.floor - 10, fy = how === 'low' ? rand(lo + (hi - lo) * .4, hi) : how === 'high' ? rand(lo, lo + (hi - lo) * .6) : yy;
+          for (let i = 0; i < n; i++) things.push({ k, x: X + i * w * (w < 50 ? .95 : 1.15), y: clamp(fy + (i % 2 ? 1 : -1) * (n > 2 ? w * .3 : 0), 84, hi), r: Math.max(13, w * .24), p: rand(0, 6), s: how === 'swim' ? 1.12 : 1, how });
+        }
       }
       scroll(bg(), cam);
       for (let i = things.length; i--;) {
         const o = things[i]; o.x -= speed * o.s * dt; if (o.k === 'jelly') o.y += Math.sin(T * 2 + o.p) * 32 * dt; if (o.x < -60) { things.splice(i, 1); continue; }
-        if (!bad0(o)) glow(ctx, o.x, o.y); if (o.k === 'shrimp') shrimp(o.x, o.y + Math.sin(T * 4 + o.p) * 3, 1.5); else if (o.k === 'jelly') jelly(ctx, o.x, o.y, T * 3 + o.p); else if (o.k === 'bag') bag(ctx, o.x, o.y, Math.sin(T * 1.5 + o.p) * .3);
+        if (!o.bad) glow(ctx, o.x, o.y, o.k === menu[0]);
+        if (o.k === 'jelly') jelly(ctx, o.x, o.y, T * 3 + o.p); else if (o.k === 'bag') bag(ctx, o.x, o.y, Math.sin(T * 1.5 + o.p) * .3); else if (FOODS[o.k]) meal(ctx, o.k, o.x, o.y + Math.sin(T * (o.how === 'swim' ? 6 : 3) + o.p) * (o.how === 'low' ? 1.5 : 4), Math.sin(T * (o.how === 'swim' ? 7 : 2) + o.p) * (o.how === 'low' ? .05 : .12));
         else { const g = ctx.createRadialGradient(o.x - 5, o.y - 5, 1, o.x, o.y, 15); g.addColorStop(0, '#fff'); g.addColorStop(1, '#e9b8d8'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(o.x, o.y, 15, 0, 7); ctx.fill(); }
-        const bad = bad0(o), mx = x + (bad ? 0 : len * .14), rx = len * (bad ? .36 : .42) + o.r * .6, ry = len * (bad ? .15 : .26) + o.r * .7;
+        const bad = o.bad, mx = x + (bad ? 0 : len * .14), rx = len * (bad ? .36 : .42) + o.r * .6, ry = len * (bad ? .15 : .26) + o.r * .7;
         if (!over && ((o.x - mx) / rx) ** 2 + ((o.y - y) / ry) ** 2 < 1) {
           if (bad) { if (safe > 0) continue; things.splice(i, 1); lives--; safe = 1.8; sfx.ow(); navigator.vibrate?.(60); hud(score, lives); if (!lives) { over = true; setTimeout(() => done(score, Math.min(30, Math.ceil(score / 4))), 900); } }
-          else { things.splice(i, 1); const v = o.k === 'pearl' ? 5 : 1; score += v; pop('+' + v, o.x, o.y - 14); sfx.eat(); hud(score, lives); }
+          else { things.splice(i, 1); const v = o.k === 'pearl' ? 5 : o.k === menu[0] ? 3 : 1; score += v; pop('+' + v, o.x, o.y - 14); sfx.eat(); hud(score, lives); }
         }
       }
       if (Math.random() < dt * 4) bubble(x + len * .4, y, rand(2, 5));
@@ -44,9 +51,8 @@ export function dash(me, hud, done) {
   };
 }
 function jelly(ctx, x, y, t) { const s = Math.sin(t) * .08; picture(ctx, 'jelly', x, y + 8, 62, Math.sin(t * .4) * .15, 1 + s, 1 - s); }
-const bad0 = o => o.k === 'jelly' || o.k === 'bag';
 // A soft light behind everything that is good to eat.
-function glow(ctx, x, y) { const g = ctx.createRadialGradient(x, y, 2, x, y, 38); g.addColorStop(0, 'rgba(255,240,190,.7)'); g.addColorStop(1, 'rgba(255,240,190,0)'); ctx.fillStyle = g; ctx.fillRect(x - 38, y - 38, 76, 76); }
+function glow(ctx, x, y, best) { const R = best ? 52 : 38, g = ctx.createRadialGradient(x, y, 2, x, y, R); g.addColorStop(0, best ? 'rgba(255,214,90,.95)' : 'rgba(255,240,190,.6)'); g.addColorStop(1, 'rgba(255,225,130,0)'); ctx.fillStyle = g; ctx.fillRect(x - R, y - R, R * 2, R * 2); }
 function bag(ctx, x, y, a) { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.strokeStyle = '#8fa6b5'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(-20, -10); ctx.lineTo(-17, -28); ctx.lineTo(-10, -28); ctx.lineTo(-8, -12); ctx.lineTo(8, -12); ctx.lineTo(10, -28); ctx.lineTo(17, -28); ctx.lineTo(20, -10); ctx.quadraticCurveTo(26, 12, 19, 25); ctx.lineTo(-19, 25); ctx.quadraticCurveTo(-26, 12, -20, -10); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-10, -2); ctx.lineTo(-7, 18); ctx.moveTo(6, 0); ctx.lineTo(3, 19); ctx.stroke(); ctx.restore(); }
 
 // players: 1 or 2 fish steered by people; the rest of the lanes are other fish from the tank.
