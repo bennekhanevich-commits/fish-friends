@@ -1,7 +1,7 @@
 // Three games on the tank canvas. Each calls done(score, pearls) once when it ends.
 import { FISH } from './data.js';
 import { st } from './state.js';
-import { drawFish } from './art.js';
+import { drawFish, picture } from './art.js';
 import { W, gameBackdrop, scroll, drawBubble, floaties, bubble, shrimp, pop, hearts } from './tank.js';
 import { sfx } from './sound.js';
 import { t } from './strings.js';
@@ -24,14 +24,14 @@ export function dash(me, hud, done) {
       const oy = y; x += (px - x) * Math.min(1, dt * 9); y += (py - y) * Math.min(1, dt * 9); tilt += (clamp((y - oy) / Math.max(dt, .001) * .0016, -.5, .5) - tilt) * Math.min(1, dt * 8);
       if ((next -= dt) < 0 && !over) {
         next = rand(.34, .62) * clamp(1.15 - T * .006, .62, 1.15) * (W.w < 600 ? 1.15 : .85); const r = Math.random(), yy = rand(90, W.floor - 10), X = W.w + 50, bad = Math.min(.46, .2 + T * .005);
-        if (r < bad) things.push({ k: Math.random() < .6 ? 'jelly' : 'bag', x: X, y: yy, r: 23, p: rand(0, 6), s: rand(.85, 1.1) }); else if (r > .955) things.push({ k: 'pearl', x: X, y: yy, r: 15, p: 0, s: 1 }); else { const n = 1 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) things.push({ k: 'shrimp', x: X + i * 36, y: yy, r: 13, p: rand(0, 6), s: 1 }); }
+        if (r < bad) things.push({ k: Math.random() < .6 ? 'jelly' : 'bag', x: X, y: yy, r: 27, p: rand(0, 6), s: rand(.85, 1.1) }); else if (r > .955) things.push({ k: 'pearl', x: X, y: yy, r: 15, p: 0, s: 1 }); else { const n = 1 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) things.push({ k: 'shrimp', x: X + i * 56, y: yy, r: 13, p: rand(0, 6), s: 1 }); }
       }
       scroll(bg(), cam);
       for (let i = things.length; i--;) {
         const o = things[i]; o.x -= speed * o.s * dt; if (o.k === 'jelly') o.y += Math.sin(T * 2 + o.p) * 32 * dt; if (o.x < -60) { things.splice(i, 1); continue; }
-        if (o.k === 'shrimp') shrimp(o.x, o.y + Math.sin(T * 4 + o.p) * 3, 1.05); else if (o.k === 'jelly') jelly(ctx, o.x, o.y, T * 3 + o.p); else if (o.k === 'bag') bag(ctx, o.x, o.y, Math.sin(T * 1.5 + o.p) * .3);
+        if (!bad0(o)) glow(ctx, o.x, o.y); if (o.k === 'shrimp') shrimp(o.x, o.y + Math.sin(T * 4 + o.p) * 3, 1.5); else if (o.k === 'jelly') jelly(ctx, o.x, o.y, T * 3 + o.p); else if (o.k === 'bag') bag(ctx, o.x, o.y, Math.sin(T * 1.5 + o.p) * .3);
         else { const g = ctx.createRadialGradient(o.x - 5, o.y - 5, 1, o.x, o.y, 15); g.addColorStop(0, '#fff'); g.addColorStop(1, '#e9b8d8'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(o.x, o.y, 15, 0, 7); ctx.fill(); }
-        const bad = o.k === 'jelly' || o.k === 'bag', mx = x + (bad ? 0 : len * .14), rx = len * (bad ? .36 : .42) + o.r * .6, ry = len * (bad ? .15 : .26) + o.r * .7;
+        const bad = bad0(o), mx = x + (bad ? 0 : len * .14), rx = len * (bad ? .36 : .42) + o.r * .6, ry = len * (bad ? .15 : .26) + o.r * .7;
         if (!over && ((o.x - mx) / rx) ** 2 + ((o.y - y) / ry) ** 2 < 1) {
           if (bad) { if (safe > 0) continue; things.splice(i, 1); lives--; safe = 1.8; sfx.ow(); navigator.vibrate?.(60); hud(score, lives); if (!lives) { over = true; setTimeout(() => done(score, Math.min(30, Math.ceil(score / 4))), 900); } }
           else { things.splice(i, 1); const v = o.k === 'pearl' ? 5 : 1; score += v; pop('+' + v, o.x, o.y - 14); sfx.eat(); hud(score, lives); }
@@ -43,12 +43,10 @@ export function dash(me, hud, done) {
     },
   };
 }
-function jelly(ctx, x, y, t) {
-  ctx.save(); ctx.translate(x, y); const s = 1 + Math.sin(t) * .08; ctx.scale(s, 2 - s); ctx.strokeStyle = '#ffb3e6'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
-  for (let i = -2; i < 3; i++) { ctx.beginPath(); ctx.moveTo(i * 8, 4); ctx.bezierCurveTo(i * 8 + Math.sin(t + i) * 8, 16, i * 8 - Math.sin(t + i) * 8, 26, i * 9, 38); ctx.stroke(); }
-  const g = ctx.createLinearGradient(0, -26, 0, 8); g.addColorStop(0, '#ff9de2'); g.addColorStop(1, '#b43bd0'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-26, 6); ctx.bezierCurveTo(-28, -36, 28, -36, 26, 6); ctx.quadraticCurveTo(13, 0, 0, 7); ctx.quadraticCurveTo(-13, 0, -26, 6); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(-9, -14, 7, 4, -.6, 0, 7); ctx.fill(); ctx.fillStyle = '#3a0b45'; ctx.beginPath(); ctx.arc(-9, -3, 2.6, 0, 7); ctx.arc(6, -3, 2.6, 0, 7); ctx.fill(); ctx.restore();
-}
+function jelly(ctx, x, y, t) { const s = Math.sin(t) * .08; picture(ctx, 'jelly', x, y + 8, 62, Math.sin(t * .4) * .15, 1 + s, 1 - s); }
+const bad0 = o => o.k === 'jelly' || o.k === 'bag';
+// A soft light behind everything that is good to eat.
+function glow(ctx, x, y) { const g = ctx.createRadialGradient(x, y, 2, x, y, 38); g.addColorStop(0, 'rgba(255,240,190,.7)'); g.addColorStop(1, 'rgba(255,240,190,0)'); ctx.fillStyle = g; ctx.fillRect(x - 38, y - 38, 76, 76); }
 function bag(ctx, x, y, a) { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.strokeStyle = '#8fa6b5'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(-20, -10); ctx.lineTo(-17, -28); ctx.lineTo(-10, -28); ctx.lineTo(-8, -12); ctx.lineTo(8, -12); ctx.lineTo(10, -28); ctx.lineTo(17, -28); ctx.lineTo(20, -10); ctx.quadraticCurveTo(26, 12, 19, 25); ctx.lineTo(-19, 25); ctx.quadraticCurveTo(-26, 12, -20, -10); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-10, -2); ctx.lineTo(-7, 18); ctx.moveTo(6, 0); ctx.lineTo(3, 19); ctx.stroke(); ctx.restore(); }
 
 // players: 1 or 2 fish steered by people; the rest of the lanes are other fish from the tank.

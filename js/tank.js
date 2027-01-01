@@ -1,13 +1,13 @@
 // The living tank: swimming, feeding, tricks, group modes. Games borrow the same canvas.
 import { FISH } from './data.js';
 import { st, save } from './state.js';
-import { backdrop, drawFish, DECOR, THEMES } from './art.js';
+import { backdrop, drawFish, picture, DECOR } from './art.js';
 import { sfx } from './sound.js';
 const cv = document.getElementById('tank'), ctx = cv.getContext('2d');
 export const calm = matchMedia('(prefers-reduced-motion: reduce)');
 export const W = { w: 0, h: 0, dpr: 1, top: 70, floor: 0, x0: 0, x1: 0, time: 0 };
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-let bg, weeds = [], S = 1, game = null, selected = null, onPick = () => {}, pointer = { x: 0, y: 0, at: -99 };
+let bg, S = 1, game = null, selected = null, onPick = () => {}, pointer = { x: 0, y: 0, at: -99 };
 const live = new Map(), food = [], bubbles = [], parts = [];
 
 export const lenOf = (sp, z = .6) => clamp(Math.min(W.w, W.h * .95) * .31, 96, 190) * FISH[sp].s * (.82 + .3 * z) * (st.fish.length > 12 ? .84 : 1);
@@ -30,9 +30,7 @@ export function swimArea() {
   for (const f of live.values()) f.wait = 0;
 }
 export function repaint() {
-  bg = backdrop(W.w, W.h, W.dpr, st.theme, st.decor, W.floor); S = bg.S; weeds = [];
-  const n = Math.round(clamp(W.w / 75, 6, 20));
-  for (let i = 0; i < n; i++) weeds.push({ x: ((i * .618) % 1) * W.w, h: rand(.1, .24) * W.h, y: W.floor + rand(12, 34), p: rand(0, 6), w: rand(7, 13) * S, c: i % 2 });
+  bg = backdrop(W.w, W.h, W.dpr, st.theme, st.decor, W.floor); S = bg.S;
 }
 export const gameBackdrop = () => backdrop(W.w, W.h, W.dpr, st.theme, { coral: 1, anemone: 1 }, W.floor);
 // Endless scenery: the same picture, mirrored every other time, so the seams meet.
@@ -69,7 +67,7 @@ function think(d, f, i, dt) {
   } else {
     f.wait -= dt;
     if (f.wait <= 0 || Math.hypot(f.tx - f.x, f.ty - f.y) < 26) { f.tx = rand(W.x0 + len * .45, W.x1 - len * .45); f.ty = clamp(f.y + rand(-.3, .3) * W.h, W.top + len * .2, W.floor - len * .12); f.wait = rand(4, 10); }
-    tx = f.tx; ty = f.ty; if (st.night && d.sp !== 'angler') sx = .4;
+    tx = f.tx; ty = f.ty; if (st.night) sx = .4;
   }
   if (f.tr?.k === 'dash' && f.tr.t < .9) sx = 5; if (f.tr?.k === 'dead') { tx = f.x; ty = W.floor - 10; sx = .5; }
   const max = clamp(W.w * .09, 46, 95) * sp.v * sx, dx = tx - f.x, dy = ty - f.y, q = Math.hypot(dx, dy) || 1, go = Math.min(max, q * 1.8), k = Math.min(1, dt * (sx > 1.5 ? 4 : 1.6));
@@ -77,15 +75,14 @@ function think(d, f, i, dt) {
   const want = Math.abs(f.vx) > 3 ? Math.sign(f.vx) : Math.sign(f.face) || 1; f.face = clamp(f.face + (want - f.face) * Math.min(1, dt * 7), -1, 1);
   f.tilt += (Math.atan2(f.vy, Math.abs(f.vx) + 26) * (sp.upright ? .15 : .55) - f.tilt) * Math.min(1, dt * 5);
   f.t += dt * (3.2 + Math.hypot(f.vx, f.vy) * .07);
-  f.puff = 0; f.roll = 0; f.flash = 0;
+  f.puff = 0; f.roll = 0;
   if (f.tr) {
     const r = f.tr; r.t += dt; const u = r.t;
     if (r.k === 'spin') f.roll = (1 - Math.cos(Math.min(1, u / 1.1) * Math.PI)) * Math.PI;
     if (r.k === 'flip') f.roll = Math.PI * clamp(Math.min(u * 2.5, (3 - u) * 2.5), 0, 1);
     if (r.k === 'dead') f.roll = -1.45 * clamp(Math.min(u * 2, (3.4 - u) * 2), 0, 1);
     if (r.k === 'puff') f.puff = clamp(Math.min(u * 3, (3.4 - u) * 1.4), 0, 1) * (1 + .03 * Math.sin(u * 20));
-    if (r.k === 'flash') f.flash = Math.abs(Math.sin(u * 5)) * (u < 2.5);
-    if (u > { spin: 1.1, flip: 3, dead: 3.4, puff: 3.4, flash: 2.5, dash: 1.2 }[r.k]) f.tr = null;
+    if (u > { spin: 1.1, flip: 3, dead: 3.4, puff: 3.4, dash: 1.2 }[r.k]) f.tr = null;
   }
   d.food = Math.max(12, d.food - dt * .035); d.joy = Math.max(20, d.joy - dt * .02);
   if (Math.random() < dt * .05) bubble(f.x + f.face * len * .4, f.y, rand(1.5, 4));
@@ -93,12 +90,8 @@ function think(d, f, i, dt) {
 
 function rays() {
   if (st.night) return; ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 4; i++) { const s = calm.matches ? 0 : Math.sin(W.time * .2 + i * 1.7) * 34, x = W.w * (.08 + i * .22) + s, w = W.w * (.05 + (i % 2) * .05), g = ctx.createLinearGradient(0, 0, 0, W.h * .85); g.addColorStop(0, `rgba(255,255,255,${st.theme === 'deep' ? .07 : .15})`); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + w, 0); ctx.lineTo(x + w * 2.6 + W.w * .1, W.h * .85); ctx.lineTo(x + W.w * .06, W.h * .85); ctx.fill(); }
+  for (let i = 0; i < 4; i++) { const s = calm.matches ? 0 : Math.sin(W.time * .2 + i * 1.7) * 34, x = W.w * (.08 + i * .22) + s, w = W.w * (.05 + (i % 2) * .05), g = ctx.createLinearGradient(0, 0, 0, W.h * .85); g.addColorStop(0, `rgba(255,255,255,${st.theme === 'deep' ? .05 : .09})`); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + w, 0); ctx.lineTo(x + w * 2.6 + W.w * .1, W.h * .85); ctx.lineTo(x + W.w * .06, W.h * .85); ctx.fill(); }
   ctx.restore();
-}
-function drawWeeds() {
-  const c = THEMES[st.theme].weed; ctx.lineCap = 'round';
-  for (const w of weeds) { const a = calm.matches ? 0 : Math.sin(W.time * .9 + w.p) * .16; for (const k of [-1, 0, 1]) { const h = w.h * (k ? .68 : 1), x = w.x + k * w.w * .9; ctx.strokeStyle = c[(w.c + (k ? 1 : 0)) % 2]; ctx.lineWidth = w.w; ctx.beginPath(); ctx.moveTo(x, w.y); ctx.bezierCurveTo(x - h * .16, w.y - h * .35, x + h * (.18 + a), w.y - h * .65, x + h * (a * 1.7 + k * .12), w.y - h); ctx.stroke(); } }
 }
 export function drawBubble(x, y, r, a = .6) { ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.fillStyle = `rgba(255,255,255,${a * .18})`; ctx.lineWidth = Math.max(1, r * .09); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.beginPath(); ctx.ellipse(x - r * .38, y - r * .42, r * .2, r * .12, -.7, 0, 7); ctx.fill(); }
 export function floaties(dt) {
@@ -111,25 +104,21 @@ export function floaties(dt) {
   }
 }
 export const pop = (s, x, y, c) => parts.push({ k: 'text', s, x, y, vx: 0, vy: -50, t: 0, d: .9, c });
-export function shrimp(x, y, s, a = 0) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(s, s); ctx.lineCap = 'round'; ctx.strokeStyle = '#ff7f6e'; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(0, 3, 9, Math.PI * .95, Math.PI * 2.25); ctx.stroke();
-  ctx.strokeStyle = '#ffc0b0'; ctx.lineWidth = 1.6; for (let i = 0; i < 4; i++) { const b = Math.PI * (1.15 + i * .25); ctx.beginPath(); ctx.moveTo(Math.cos(b) * 5, 3 + Math.sin(b) * 5); ctx.lineTo(Math.cos(b) * 13, 3 + Math.sin(b) * 13); ctx.stroke(); }
-  ctx.fillStyle = '#ff5f4d'; ctx.beginPath(); ctx.moveTo(6, 10); ctx.lineTo(1, 17); ctx.lineTo(11, 16); ctx.fill(); ctx.fillStyle = '#1b1720'; ctx.beginPath(); ctx.arc(-10, 0, 1.7, 0, 7); ctx.fill(); ctx.restore();
-}
+export const shrimp = (x, y, s, a = 0) => picture(ctx, 'shrimp', x, y, 46 * s, a);
 
 function tank(dt) {
   ctx.drawImage(bg, 0, 0, W.w, W.h); if (st.night) { ctx.fillStyle = 'rgba(3,8,44,.56)'; ctx.fillRect(0, 0, W.w, W.h); }
-  rays(); drawWeeds();
+  rays();
   for (const k in DECOR) if (DECOR[k].bub && st.decor[k] && Math.random() < dt * 2.4) bubble(W.w * DECOR[k].x + rand(-8, 8), W.floor + 18 + DECOR[k].bub[1] * S * DECOR[k].s);
   for (let i = food.length; i--;) { const p = food[i]; p.t += dt; if (p.y < W.floor + 14) { p.y += 46 * dt; p.x += (p.vx + Math.sin(p.t * 3) * 12) * dt; } if (p.t > 26) food.splice(i, 1); else { ctx.fillStyle = '#7a3d17'; ctx.beginPath(); ctx.arc(p.x, p.y + 1, 5, 0, 7); ctx.fill(); ctx.fillStyle = '#ffb25b'; ctx.beginPath(); ctx.arc(p.x - .6, p.y, 4.200, 0, 7); ctx.fill(); } }
   st.fish.forEach((d, i) => think(d, live.get(d.id), i, dt));
   const order = [...st.fish].sort((a, b) => live.get(a.id).z - live.get(b.id).z);
-  for (const d of order) { const f = live.get(d.id), bob = Math.sin(W.time * 1.4 + f.z * 9) * 2.500; drawFish(ctx, d.sp, f.x, f.y + bob, lenOf(d.sp, f.z), { face: f.face, tilt: f.tilt, t: f.t, puff: f.puff, roll: f.roll, upright: FISH[d.sp].upright }); if (f.flash) { const r = 190 * f.flash + 10, x = f.x + f.face * lenOf(d.sp, f.z) * .45, g = ctx.createRadialGradient(x, f.y - 20, 0, x, f.y - 20, r); g.addColorStop(0, 'rgba(200,255,240,.85)'); g.addColorStop(1, 'rgba(120,255,225,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, f.y - 20 - r, 2 * r, 2 * r); } }
+  for (const d of order) { const f = live.get(d.id), bob = Math.sin(W.time * 1.4 + f.z * 9) * 2.500; drawFish(ctx, d.sp, f.x, f.y + bob, lenOf(d.sp, f.z), { face: f.face, tilt: f.tilt, t: f.t, puff: f.puff, roll: f.roll, upright: FISH[d.sp].upright }); }
   if (st.night) { ctx.fillStyle = 'rgba(3,8,50,.2)'; ctx.fillRect(0, 0, W.w, W.h); }
   for (const d of order) {
     const f = live.get(d.id), up = lenOf(d.sp, f.z) * .4 + 12;
     if (d.id === selected) { ctx.font = '600 16px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.direction = 'inherit'; const w = ctx.measureText(d.name).width + 22, y = Math.max(W.top - 14, f.y - up - 12), x = clamp(f.x, w / 2 + 6, W.w - w / 2 - 6); ctx.fillStyle = '#ff6b4a'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, y - 15, w, 28, 14) : ctx.rect(x - w / 2, y - 15, w, 28); ctx.fill(); ctx.fillStyle = '#23100a'; ctx.fillText(d.name, x, y + 5); }
-    else if (d.food < 35) { const x = f.x + 14, y = f.y - up - 8; ctx.fillStyle = 'rgba(255,255,255,.93)'; ctx.beginPath(); ctx.arc(x, y, 17, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(x - 12, y + 18, 4, 0, 7); ctx.fill(); shrimp(x, y - 1, .78); }
+    else if (d.food < 35) { const x = f.x + 14, y = f.y - up - 8; ctx.fillStyle = 'rgba(255,255,255,.93)'; ctx.beginPath(); ctx.arc(x, y, 17, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(x - 12, y + 18, 4, 0, 7); ctx.fill(); shrimp(x, y - 1, .62); }
   }
   floaties(dt);
 }

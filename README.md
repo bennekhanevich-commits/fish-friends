@@ -2,13 +2,17 @@
 
 A fish tank game for phone and computer. Choose your fish, read about them and play with them. In English and Hebrew.
 
-- **My fish**: choose from 16 kinds and keep up to 24 together. Name each one, feed it, and see its own trick (the pufferfish puffs up, the blue tang plays dead).
+- **My fish**: choose from 16 kinds and keep up to 24 together. Name each one, feed it, and see its own trick (the spiny puffer puffs up, the blue tang plays dead).
 - **Together**: with two fish or more they can swim as a school, dance in a circle or race each other.
 - **Fish book**: size, life, home, food, company and three true facts for every fish. It can read aloud.
 - **Games**: snack dash, a fish race for one or two players, hide and seek, and a quiz.
-- **Tank**: three kinds of water, day and night, and decorations to buy with pearls from the games and the book.
+- **Tank**: coral reef, seagrass or deep sea, day and night, and decorations to buy with pearls from the games and the book.
 
 Everything is saved in the player's own browser. No account, no ads. After the first visit it also works without internet.
+
+## Photos
+
+The fish, corals and backgrounds are real photos from iNaturalist, shared under CC BY 4.0 or CC0. We removed the backgrounds, turned the animals to face one way and softened the scenery. Every photographer is named in the game (Tank, Photos) and in `js/photos.js`.
 
 ## Work on it
 
@@ -21,8 +25,9 @@ node tests/play.cjs             # plays the whole game on a phone, a sideways ph
 
 | File | What it holds |
 |---|---|
-| `js/data.js` | The fish and their facts. Add a fish here and draw it in `js/art.js` |
-| `js/art.js` | Every drawing, in code |
+| `js/data.js` | The fish and their facts. Add a fish here, its photo in `img/fish` and its credit in `js/photos.js` |
+| `js/art.js` | Loads the photos, bends the fish as they swim, paints the tank |
+| `js/photos.js` | Who took each photo, its licence and its source |
 | `js/tank.js` | How the fish swim, eat and play together |
 | `js/games.js` | Snack dash, race, hide and seek |
 | `js/main.js` | Menus, quiz and buttons |

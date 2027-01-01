@@ -1,7 +1,8 @@
 import { FISH, IDS } from './data.js';
 import { st, save, saveNow, load, newFish, MAX } from './state.js';
 import { t, tx, setLang } from './strings.js';
-import { still, decorStill, DECOR, THEMES } from './art.js';
+import { still, decorStill, DECOR, THEMES, loadPictures } from './art.js';
+import { PHOTOS } from './photos.js';
 import * as T from './tank.js';
 import { dash, race, hide } from './games.js';
 import { sfx } from './sound.js';
@@ -26,6 +27,8 @@ function chrome() {
 function toast(msg, undo) { clearTimeout(toastT); $('toast').innerHTML = `<span>${esc(msg)}</span>${undo ? `<button>${t('undo')}</button>` : ''}`; if (undo) $('toast').lastChild.onclick = () => { $('toast').innerHTML = ''; undo(); }; toastT = setTimeout(() => { $('toast').innerHTML = ''; }, undo ? 6000 : 2600); }
 function earn(n) { st.pearls += n; save(); chrome(); }
 
+const LIC = { 'cc-by': ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'], cc0: ['CC0', 'https://creativecommons.org/publicdomain/zero/1.0/'] };
+const credit = k => { const [by, lic, url] = PHOTOS[k]; return `${t('photo')}: <a href="${url}" target="_blank" rel="noopener"><bdi>${esc(by)}</bdi></a>, <a href="${LIC[lic][1]}" target="_blank" rel="noopener" dir="ltr">${LIC[lic][0]}</a>`; };
 const views = {
   fish: () => [t('myfish'), `<p>${t('choose', MAX, st.fish.length)}</p>${st.fish.length ? `<div class="chips">${st.fish.map(f => btn('pick', pic(f.sp, 44) + `<bdi>${esc(f.name)}</bdi>`, { v: f.id })).join('')}</div>` : `<p>${t('empty')}</p>`}
     <div class="acts2" style="margin-bottom:14px">${btn('surprise', t('surprise'), { dis: st.fish.length >= MAX })}${btn('clear', t('clear'), { dis: !st.fish.length })}</div>
@@ -33,7 +36,7 @@ const views = {
   book: () => {
     if (!page) return [t('book'), `<p>${t('readof', Object.keys(st.read).length, IDS.length)}</p><div class="grid">${IDS.map(s => `<div class="fc ${st.read[s] ? 'has' : ''}">${btn('read', pic(s) + `<b>${tx(FISH[s].name)}</b>`, { cls: 'pic', v: s })}</div>`).join('')}</div>`];
     const f = FISH[page], i = IDS.indexOf(page), n = IDS.length;
-    return [t('book'), `<article class="art"><div class="hero">${pic(page, 330)}</div><h2>${tx(f.name)}</h2><em lang="la" dir="ltr">${f.sci}</em>
+    return [t('book'), `<article class="art"><div class="hero">${pic(page, 330)}</div><small class="by">${credit(page)}</small><h2>${tx(f.name)}</h2><em lang="la" dir="ltr">${f.sci}</em>
       <div class="acts2">${btn('add1', t('add' + 'tank'), { cls: 'go', v: page, dis: st.fish.length >= MAX })}${'speechSynthesis' in window ? btn('speak', t(speaking ? 'stop' : 'listen')) : `<span></span>`}</div><p>${t('intank', count(page))}</p>
       <dl>${['size', 'life', 'home', 'food', 'pals'].map(k => `<dt>${t(k)}</dt><dd>${tx(f[k])}</dd>`).join('')}</dl><h3>${t('didyou')}</h3><ul>${f.facts.map(x => `<li>${tx(x)}</li>`).join('')}</ul>
       <div class="acts2">${btn('turn', t('prev'), { v: IDS[(i + n - 1) % n], k: 'prev' })}${btn('turn', t('next'), { v: IDS[(i + 1) % n], k: 'next' })}</div></article>`, () => { page = null; hush(); show('book'); }];
@@ -48,7 +51,8 @@ const views = {
     return [t(g), `<p>${t(g + 'd')}</p>${g === 'race' ? `<div class="seg">${btn('players', t('one'), { v: 1, press: setup.n === 1 })}${btn('players', t('two'), { v: 2, press: setup.n === 2 })}</div>` : ''}${pickRow('a')}${rows > 1 ? pickRow('b') : ''}${btn('start', t('start'), { cls: 'go' }).replace('<button', '<button style="width:100%;min-height:58px;font-size:22px"')}`, () => show('play')];
   },
   tank: () => [t('tank'), `<h3>${t('water')}</h3><div class="seg">${Object.keys(THEMES).map(k => btn('theme', t(k), { v: k, press: st.theme === k })).join('')}</div><h3>${t('lights')}</h3><div class="seg">${btn('night', t('day'), { v: 0, press: !st.night })}${btn('night', t('night'), { v: 1, press: st.night })}</div>
-    <h3>${t('decor')}</h3><p>${t('decord')} <span class="cost">${st.pearls}</span></p><div class="grid">${Object.keys(DECOR).map(k => `<div class="dec"><canvas data-dec="${k}"></canvas><b>${t(k)}</b>${st.own[k] ? btn('decor', t(st.decor[k] ? 'on' : 'off'), { v: k, press: !!st.decor[k] }) : btn('buy', `<span class="cost">${DECOR[k].cost}</span>`, { v: k, aria: `${t(k)}, ${DECOR[k].cost} ${t('pearls')}` })}</div>`).join('')}</div>`],
+    <h3>${t('decor')}</h3><p>${t('decord')} <span class="cost">${st.pearls}</span></p><div class="grid">${Object.keys(DECOR).map(k => `<div class="dec"><canvas data-dec="${k}"></canvas><b>${t(k)}</b>${st.own[k] ? btn('decor', t(st.decor[k] ? 'on' : 'off'), { v: k, press: !!st.decor[k] }) : btn('buy', `<span class="cost">${DECOR[k].cost}</span>`, { v: k, aria: `${t(k)}, ${DECOR[k].cost} ${t('pearls')}` })}</div>`).join('')}</div>
+    <h3>${t('photos')}</h3><p>${t('photosd')}</p><ul class="credits">${Object.keys(PHOTOS).map(k => `<li><i dir="ltr">${PHOTOS[k][3]}</i> ${credit(k)}</li>`).join('')}</ul>`],
 };
 let backFn = null;
 function show(v) {
@@ -137,6 +141,12 @@ addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (stopGame)
 T.setPick(id => { $('hint').classList.add('gone'); if (view) show(null); id ? card(id) : closeCard(); });
 addEventListener('pagehide', saveNow); document.addEventListener('visibilitychange', () => document.hidden && saveNow());
 
-load(); setLang(st.lang); chrome(); $('hint').textContent = t('hint'); setTimeout(() => $('hint').classList.add('gone'), 12000); T.begin(); window.__fish = { st, T, startGame: g => act.game(g) };
+load(); setLang(st.lang); document.title = t('title');
+async function begin() {
+  const b = $('boot'); b.innerHTML = `<h1>${t('title')}</h1><p>${t('loading')}</p><div class="bar"><i></i></div>`;
+  try { await loadPictures(n => { b.querySelector('i').style.width = n * 100 + '%'; }); } catch { b.innerHTML = `<h1>${t('title')}</h1><p>${t('failed')}</p><button class="go">${t('retry')}</button>`; b.querySelector('button').onclick = begin; return; }
+  b.remove(); chrome(); $('hint').textContent = t('hint'); setTimeout(() => $('hint').classList.add('gone'), 12000); T.begin(); window.__fish = { st, T };
+}
+begin();
 document.addEventListener('gesturestart', e => e.preventDefault());
 if ('serviceWorker' in navigator && /github\.io$|^localhost$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
