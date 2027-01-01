@@ -1,5 +1,6 @@
 // Pictures. The fish, corals and backgrounds are real photos (see photos.js); each fish photo faces right.
 import { IDS } from './data.js';
+import { FOODS, NEWFOOD, foodSrc } from './food.js';
 const SW = 320, SH = 240;
 const IMG = {};
 const load = (k, src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => { IMG[k] = i; ok(); }; i.onerror = () => no(new Error(src)); i.src = src; });
@@ -9,7 +10,7 @@ export const DECOR = {
   coral: { x: .14, s: 1.15, cost: 0, photo: 1 }, anemone: { x: .86, s: 1, cost: 0, photo: 1 }, fan: { x: .3, s: 1.35, cost: 10, photo: 1 },
   chest: { x: .42, s: .8, cost: 15, bub: [0, -70] }, castle: { x: .7, s: 1.25, cost: 25 }, ship: { x: .55, s: 1.5, cost: 35 },
 };
-const LIST = [...IDS.map(k => [k, `img/fish/${k}.webp`]), ...Object.keys(THEMES).map(k => [`bg-${k}`, `img/bg/${k}.webp`]), ...['coral', 'anemone', 'fan', 'jelly', 'shrimp'].map(k => [k, `img/decor/${k}.webp`])];
+const LIST = [...IDS.map(k => [k, `img/fish/${k}.webp`]), ...Object.keys(THEMES).map(k => [`bg-${k}`, `img/bg/${k}.webp`]), ...['coral', 'anemone', 'fan', 'jelly', 'shrimp'].map(k => [k, `img/decor/${k}.webp`]), ...NEWFOOD.map(k => [k, foodSrc(k)])];
 // Loads every picture, trying each one again if the connection drops. tell(share) reports progress from 0 to 1.
 export async function loadPictures(tell) {
   let n = 0;
@@ -21,6 +22,10 @@ const cache = {};
 function sprite(id) {
   return cache[id] ||= [800, 400, 200].map((w, i, a) => { const c = document.createElement('canvas'); c.width = w; c.height = w * .75; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(IMG[id], 0, 0, w, w * .75); return c; });
 }
+
+export function setPicture(id, img) { IMG[id] = img; delete cache[id]; }
+// A real piece of food, sized by its longer side.
+export function meal(ctx, k, x, y, a = 0, z = 1) { const i = IMG[k]; picture(ctx, k, x, y, FOODS[k][0] * z * Math.min(1, i.width / i.height), a); }
 
 // A still picture of a fish as a canvas element, for the sheets.
 export function still(id, w = 200, shadow) {
