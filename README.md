@@ -16,6 +16,10 @@ Everything is saved in the player's own browser. No account, no ads. After the f
 
 The fish, corals and backgrounds are real photos from iNaturalist, shared under CC BY 4.0 or CC0. We removed the backgrounds, turned the animals to face one way and softened the scenery. Every photographer is named in the game (Tank, Photos) and in `js/photos.js`.
 
+## Endless fish book
+
+The book shows six fish to start with. The search bar finds more than 37,000 real species, in Hebrew, English or by scientific name. Names, photos and text come live from iNaturalist and Wikipedia, each with its credit, so the search needs the internet. `tests/search.cjs` checks it.
+
 ## Work on it
 
 Plain HTML, CSS and JavaScript with nothing to build.
@@ -29,6 +33,7 @@ node tests/play.cjs             # plays the whole game on a phone, a sideways ph
 |---|---|
 | `js/data.js` | The fish and their facts. Add a fish here, its photo in `img/fish` and its credit in `js/photos.js` |
 | `js/art.js` | Loads the photos, bends the fish as they swim, paints the tank |
+| `js/search.js` | Searches every known fish on iNaturalist for the fish book |
 | `js/photos.js` | Who took each photo, its licence and its source |
 | `js/tank.js` | How the fish swim, eat and play together |
 | `js/games.js` | Snack dash, race, hide and seek |

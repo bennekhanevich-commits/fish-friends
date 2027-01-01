@@ -2,7 +2,7 @@
 import { IDS, FISH } from './data.js';
 import { DECOR, THEMES } from './art.js';
 export const MAX = 24, KEY = 'fish-friends-1';
-const fresh = () => ({ fish: [], pearls: 5, own: { coral: 1, anemone: 1 }, decor: { coral: 1, anemone: 1 }, theme: 'reef', night: false, sound: true, lang: (navigator.language || '').startsWith('he') ? 'he' : 'en', read: {}, best: {}, mode: 'free', next: 1 });
+const fresh = () => ({ fish: [], pearls: 5, own: { coral: 1, anemone: 1 }, decor: { coral: 1, anemone: 1 }, theme: 'reef', night: false, sound: true, lang: (navigator.language || '').startsWith('he') ? 'he' : 'en', read: {}, found: {}, best: {}, mode: 'free', next: 1 });
 export const st = fresh();
 let t0;
 export const save = () => { clearTimeout(t0); t0 = setTimeout(saveNow, 250); };

@@ -13,7 +13,7 @@ async function run(b, name, opt) {
   await $('#sheet [data-act=less][data-v=koi]').click(); assert.equal(await fish(), 9); await $('#toast button').click(); assert.equal(await fish(), 10);
   await $('#sheet [data-act=clear]').click(); assert.equal(await fish(), 0); await $('#toast button').click(); assert.equal(await fish(), 10);
   // read
-  await open('book'); await fits('book'); const pearls = await p.evaluate(() => __fish.st.pearls); await $('#sheet [data-act=read][data-v=seahorse]').click(); await p.waitForTimeout(200); assert.equal(await p.evaluate(() => __fish.st.pearls), pearls + 2); await shot('3read'); await fits('read');
+  await open('book'); await fits('book'); const pearls = await p.evaluate(() => __fish.st.pearls); assert.equal(await p.locator('#found .fc').count(), 6); await $('#fq').fill('seahorse'); await $('#found [data-v=seahorse]').click(); await p.waitForTimeout(200); assert.equal(await p.evaluate(() => __fish.st.pearls), pearls + 2); await shot('3read'); await fits('read');
   for (let i = 0; i < 16; i++) { await $('#sheet [data-k=next]').click(); await fits('read ' + i); }
   // together
   await open('play'); await shot('4play'); await fits('play'); await $('#sheet [data-v=school]').click(); if (await $('#sheet.open').count()) await $('#sheet [data-act=close]').click(); await p.waitForTimeout(3500); await shot('5school');
