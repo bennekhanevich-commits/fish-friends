@@ -2,6 +2,8 @@
 
 A fish tank game for phone and computer. Choose your fish, read about them and play with them. In English and Hebrew.
 
+**Play it here: https://bennekhanevich-commits.github.io/fish-friends/**
+
 - **My fish**: choose from 16 kinds and keep up to 24 together. Name each one, feed it, and see its own trick (the spiny puffer puffs up, the blue tang plays dead).
 - **Together**: with two fish or more they can swim as a school, dance in a circle or race each other.
 - **Fish book**: size, life, home, food, company and three true facts for every fish. It can read aloud.
