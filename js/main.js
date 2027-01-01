@@ -1,8 +1,9 @@
 import { FISH, IDS } from './data.js';
 import { st, save, saveNow, load, newFish, MAX } from './state.js';
-import { t, tx, setLang } from './strings.js';
+import { t, tx, raw, setLang } from './strings.js';
 import { still, decorStill, DECOR, THEMES, loadPictures } from './art.js';
 import { PHOTOS } from './photos.js';
+import { find, photos, about, size } from './search.js';
 import * as T from './tank.js';
 import { dash, race, hide } from './games.js';
 import { sfx } from './sound.js';
@@ -34,12 +35,14 @@ const views = {
     <div class="acts2" style="margin-bottom:14px">${btn('surprise', t('surprise'), { dis: st.fish.length >= MAX })}${btn('clear', t('clear'), { dis: !st.fish.length })}</div>
     <div class="grid">${IDS.map(s => { const n = count(s), nm = tx(FISH[s].name); return `<div class="fc ${n ? 'has' : ''}">${btn('read', pic(s) + `<b>${nm}</b>`, { cls: 'pic', v: s, aria: `${t('read')}: ${nm}` })}<div class="step">${btn('less', '−', { v: s, dis: !n, aria: `${t('remove')}: ${nm}` })}<span>${n}</span>${btn('more', '+', { cls: 'go', v: s, dis: st.fish.length >= MAX, aria: `${t('add')}: ${nm}` })}</div></div>`; }).join('')}</div>`],
   book: () => {
-    if (!page) return [t('book'), `<p>${t('readof', Object.keys(st.read).length, IDS.length)}</p><div class="grid">${IDS.map(s => `<div class="fc ${st.read[s] ? 'has' : ''}">${btn('read', pic(s) + `<b>${tx(FISH[s].name)}</b>`, { cls: 'pic', v: s })}</div>`).join('')}</div>`];
+    const back = () => { page = null; hush(); show('book'); };
+    if (!page) return [t('book'), `<input id="fq" data-k="fq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="60" dir="auto" aria-label="${t('search')}" placeholder="${t('searchph')}" value="${esc(Q.q)}"><div id="found">${results()}</div>`];
+    if (page.sci) return [t('book'), foundPage(page), back];
     const f = FISH[page], i = IDS.indexOf(page), n = IDS.length;
     return [t('book'), `<article class="art"><div class="hero">${pic(page, 330)}</div><small class="by">${credit(page)}</small><h2>${tx(f.name)}</h2><em lang="la" dir="ltr">${f.sci}</em>
       <div class="acts2">${btn('add1', t('add' + 'tank'), { cls: 'go', v: page, dis: st.fish.length >= MAX })}${'speechSynthesis' in window ? btn('speak', t(speaking ? 'stop' : 'listen')) : `<span></span>`}</div><p>${t('intank', count(page))}</p>
       <dl>${['size', 'life', 'home', 'food', 'pals'].map(k => `<dt>${t(k)}</dt><dd>${tx(f[k])}</dd>`).join('')}</dl><h3>${t('didyou')}</h3><ul>${f.facts.map(x => `<li>${tx(x)}</li>`).join('')}</ul>
-      <div class="acts2">${btn('turn', t('prev'), { v: IDS[(i + n - 1) % n], k: 'prev' })}${btn('turn', t('next'), { v: IDS[(i + 1) % n], k: 'next' })}</div></article>`, () => { page = null; hush(); show('book'); }];
+      <div class="acts2">${btn('turn', t('prev'), { v: IDS[(i + n - 1) % n], k: 'prev' })}${btn('turn', t('next'), { v: IDS[(i + 1) % n], k: 'next' })}</div></article>`, back];
   },
   play: () => {
     const n = st.fish.length, two = n < 2, g = (k, sp, name, d, dis) => `<button class="game" data-act="game" data-v="${k}" data-k="g${k}"${dis ? ' disabled' : ''}>${pic(sp, 76)}<span><b>${t(name)}</b><span>${t(d)}${st.best[k] ? ` ${t('best', st.best[k])}` : ''}</span></span></button>`, s = i => st.fish[i % Math.max(1, n)]?.sp || IDS[i];
@@ -54,6 +57,52 @@ const views = {
     <h3>${t('decor')}</h3><p>${t('decord')} <span class="cost">${st.pearls}</span></p><div class="grid">${Object.keys(DECOR).map(k => `<div class="dec"><canvas data-dec="${k}"></canvas><b>${t(k)}</b>${st.own[k] ? btn('decor', t(st.decor[k] ? 'on' : 'off'), { v: k, press: !!st.decor[k] }) : btn('buy', `<span class="cost">${DECOR[k].cost}</span>`, { v: k, aria: `${t(k)}, ${DECOR[k].cost} ${t('pearls')}` })}</div>`).join('')}</div>
     <h3>${t('photos')}</h3><p>${t('photosd')}</p><ul class="credits">${Object.keys(PHOTOS).map(k => `<li><i dir="ltr">${PHOTOS[k][3]}</i> ${credit(k)}</li>`).join('')}</ul>`],
 };
+// ---- Searching for any fish in the book ------------------------------------
+const Q = { q: '', list: [], more: false, state: '', run: 0, gen: null, top: 0 };
+const lic = c => c === 'pd' ? ['Public domain', 'https://creativecommons.org/publicdomain/mark/1.0/'] : LIC[c] || [c.toUpperCase().replace('-', ' ') + ' 4.0', `https://creativecommons.org/licenses/${c.slice(3)}/4.0/`];
+const local = s => `<div class="fc ${st.read[s] ? 'has' : ''}">${btn('read', pic(s) + `<b>${tx(FISH[s].name)}</b>`, { cls: 'pic', v: s })}</div>`;
+const shot = (f, s) => f.photo ? `<img src="${esc(size(f.photo, s))}" alt="" loading="lazy" decoding="async">` : `<span class="none">${f.photo === null ? t('nophoto') : ''}</span>`;
+const wild = f => `<div class="fc ${st.found[f.id] ? 'has' : ''}">${btn('found', shot(f, 'small') + `<b><bdi>${esc(f.name)}</bdi></b>${f.name === f.sci ? '' : `<em lang="la" dir="ltr">${esc(f.sci)}</em>`}`, { cls: 'pic', v: f.id })}</div>`;
+// Our own fish that fit the words come first.
+const mine = q => { const w = q.toLowerCase().trim(); return IDS.filter(s => [...FISH[s].name, FISH[s].sci].some(n => n.toLowerCase().includes(w))); };
+function results() {
+  const q = Q.q.trim();
+  if (q.length < 2) { const d = Math.floor(Date.now() / 864e5) * 6, n = Object.keys(st.found).length; return `<div class="chips">${raw('ideas').map(w => btn('idea', w, { v: w })).join('')}</div><p>${t('searchd')}</p><div class="grid">${[0, 1, 2, 3, 4, 5].map(i => local(IDS[(d + i) % IDS.length])).join('')}</div><p class="tail">${t('readof', Object.keys(st.read).length, IDS.length)}${n ? `<br>${t('foundn', n)}` : ''}</p>`; }
+  const own = mine(q), skip = own.map(s => FISH[s].sci), cards = own.map(local).join('') + Q.list.filter(f => !skip.includes(f.sci)).map(wild).join('');
+  const note = Q.state === 'busy' ? t('looking') : Q.state === 'error' ? t('offline') : !cards ? t('nofish', `<bdi>${esc(q)}</bdi>`) : '';
+  return `<div class="grid">${cards}</div><p class="tail" role="status">${note}</p>${Q.state === 'error' ? btn('again1', t('retry'), { cls: 'go wide' }) : Q.more && Q.state !== 'busy' ? btn('morefish', t('more'), { cls: 'wide' }) : ''}<p class="tail">${t('via')}</p>`;
+}
+function draw() { const el = $('found'); if (!el) return; const k = el.contains(document.activeElement) && document.activeElement.dataset.k; el.innerHTML = results(); paint(el); if (k) el.querySelector(`[data-k="${k}"]`)?.focus({ preventScroll: true }); }
+async function next(run) {
+  Q.state = 'busy'; draw();
+  try {
+    const { value: v } = await Q.gen.next(); if (run !== Q.run) return;
+    Q.state = ''; if (v) Q.list.push(...v.list); Q.more = !!v?.more; draw();
+    if (v) { await photos(v.list); if (run === Q.run) draw(); }
+  } catch { if (run === Q.run) { Q.state = 'error'; Q.more = false; draw(); } }
+}
+function look(q, wait = 0) {
+  const run = ++Q.run; clearTimeout(Q.t); Q.q = q; Q.list = []; Q.more = false; Q.gen = null; Q.state = '';
+  if (q.trim().length < 2) return draw();
+  Q.state = 'busy'; draw(); Q.t = setTimeout(() => { Q.gen = find(q, st.lang === 'he'); next(run); }, wait);
+}
+$('sheet').addEventListener('input', e => { if (e.target.id === 'fq') { look(e.target.value, 450); $('sheet').querySelector('.in').scrollTop = 0; } });
+$('sheet').addEventListener('keydown', e => { if (e.target.id === 'fq' && e.key === 'Enter') e.target.blur(); });
+async function openFound(f) {
+  page = { ...f, state: 'busy' }; const p = page; show('book'); top0();
+  try { p.info = await about(f, st.lang === 'he'); p.photo = f.photo; p.name = p.info.name || p.name; p.state = ''; } catch { p.state = 'error'; }
+  if (page !== p || view !== 'book') return; show('book');
+  if (!p.state && !st.found[f.id]) { st.found[f.id] = 1; earn(1); toast(t('got1')); }
+}
+function foundPage(f) {
+  const i = f.info, row = (k, v) => v ? `<dt>${t(k)}</dt><dd>${v}</dd>` : '', L = f.photo && lic(f.photo.lic);
+  return `<article class="art"><div class="photo">${shot(f, 'large')}</div>${f.photo ? `<small class="by">${t('photo')}: <a href="${esc(f.photo.link)}" target="_blank" rel="noopener"><bdi>${esc(f.photo.by)}</bdi></a>, <a href="${esc(L[1])}" target="_blank" rel="noopener" dir="ltr">${esc(L[0])}</a></small>` : ''}<h2><bdi>${esc(f.name)}</bdi></h2><em lang="la" dir="ltr">${esc(f.sci)}</em>
+    ${f.state ? `<p class="tail" role="status">${t(f.state === 'busy' ? 'loadfish' : 'offline')}</p>${f.state === 'error' ? btn('reopen', t('retry'), { cls: 'go wide' }) : ''}` : `
+    <div class="words"${i.words ? ` lang="${i.lang}" dir="${i.lang === 'he' ? 'rtl' : 'ltr'}"` : ''}>${i.words ? esc(i.words) : t('notext', `<em lang="la" dir="ltr">${esc(f.sci)}</em>`)}</div>
+    ${i.words ? `<small class="by">${st.lang === 'he' && i.lang === 'en' ? t('entext') + ' ' : ''}${i.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener">${t('source')}</a>` : t('source')}, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener" dir="ltr">CC BY-SA 4.0</a></small>` : ''}
+    ${i.words && 'speechSynthesis' in window ? btn('speak', t(speaking ? 'stop' : 'listen'), { cls: 'wide' }) : ''}
+    <dl>${row('enname', f.en && f.en !== f.name && `<bdi>${esc(f.en)}</bdi>`)}${row('family', i.family && `<bdi>${esc(i.family)}</bdi>`)}${row('state', f.extinct ? t('gone') : raw('iucn')[i.status])}${row('seen', f.seen ? t('seenn', f.seen.toLocaleString()) : '')}</dl>`}</article>`;
+}
 let backFn = null;
 function show(v) {
   const was = view, sheet = $('sheet'); view = v; if (!v) { sheet.classList.remove('open'); sheet.inert = true; document.body.classList.remove('withsheet'); page = null; hush(); chrome(); T.swimArea(); opener?.isConnected && opener.focus?.(); return; }
@@ -79,7 +128,7 @@ setInterval(() => { bars(); if (!T.inGame()) save(); }, 1500);
 // ---- Reading aloud ---------------------------------------------------------
 let speaking = false;
 function hush() { if (speaking) { speaking = false; speechSynthesis.cancel(); } }
-function speak() { if (speaking) { hush(); return show('book'); } const f = FISH[page], u = new SpeechSynthesisUtterance([f.name, ...f.facts].map(tx).join('. ')); u.lang = rtl() ? 'he-IL' : 'en-US'; u.rate = .92; u.onend = u.onerror = () => { if (speaking) { speaking = false; if (view === 'book' && page) show('book'); } }; speechSynthesis.cancel(); speaking = true; speechSynthesis.speak(u); show('book'); }
+function speak() { if (speaking) { hush(); return show('book'); } const f = FISH[page], u = new SpeechSynthesisUtterance(f ? [f.name, ...f.facts].map(tx).join('. ') : page.info.words); u.lang = (f ? rtl() : page.info.lang === 'he') ? 'he-IL' : 'en-US'; u.rate = .92; u.onend = u.onerror = () => { if (speaking) { speaking = false; if (view === 'book' && page) show('book'); } }; speechSynthesis.cancel(); speaking = true; speechSynthesis.speak(u); show('book'); }
 
 // ---- Games -----------------------------------------------------------------
 const heart = lost => `<svg class="h ${lost ? 'lost' : ''}" viewBox="0 0 24 24"><path d="M12 21C4 15 2 11 2 8a5 5 0 0110-2 5 5 0 0110 2c0 3-2 7-10 13z"/></svg>`;
@@ -119,13 +168,15 @@ function ask(pick) {
 
 // ---- Every button ----------------------------------------------------------
 function addFish(s) { if (st.fish.length >= MAX) return toast(t('full')); st.fish.push(newFish(s)); T.sync(); sfx.drop(); save(); }
+const keep = () => { if (view !== 'book') Q.top = 0; else if (!page) Q.top = $('sheet').querySelector('.in').scrollTop; };
 const act = {
-  open(v, b) { if (view === v || (v === 'play' && view === 'setup')) return show(null); page = null; opener = b; show(v); opener = $('nav').querySelector(`[data-v=${v}]`); }, close: () => show(null), back: () => { backFn?.(); top0(); }, closecard: closeCard,
-  sound() { st.sound = !st.sound; save(); chrome(); sfx.tap(); }, lang() { st.lang = st.lang === 'he' ? 'en' : 'he'; setLang(st.lang); save(); hush(); chrome(); if (view) show(view); if (sel) card(sel); if (!$('hint').classList.contains('gone')) $('hint').textContent = t('hint'); T.swimArea(); },
+  open(v, b) { if (view === v || (v === 'play' && view === 'setup')) return show(null); page = null; opener = b; if (v === 'book') look(''); show(v); opener = $('nav').querySelector(`[data-v=${v}]`); }, close: () => show(null), back: () => { const y = view === 'book' ? Q.top : 0; backFn?.(); $('sheet').querySelector('.in').scrollTop = y; }, closecard: closeCard,
+  sound() { st.sound = !st.sound; save(); chrome(); sfx.tap(); }, lang() { st.lang = st.lang === 'he' ? 'en' : 'he'; setLang(st.lang); save(); hush(); chrome(); if (Q.q) look(Q.q); if (view) show(view); if (page?.sci) openFound(page); if (sel) card(sel); if (!$('hint').classList.contains('gone')) $('hint').textContent = t('hint'); T.swimArea(); },
   more(s) { addFish(s); show('fish'); }, less(s) { const i = st.fish.map(f => f.sp).lastIndexOf(s); if (i < 0) return; const [f] = st.fish.splice(i, 1); after(); toast(`${f.name}: ${t('bye')}`, () => { if (st.fish.length < MAX) st.fish.splice(i, 0, f); after(); }); },
   clear() { const old = st.fish; st.fish = []; after(); toast(t('empty'), () => { st.fish = [...old, ...st.fish].slice(0, MAX); after(); }); }, surprise() { const n = Math.min(5, MAX - st.fish.length); mix(IDS).slice(0, n).forEach(addFish); show('fish'); },
   pick(v) { show(null); card(+v); }, add1(s) { addFish(s); show('book'); },
-  read(s) { page = s; show('book'); top0(); if (!st.read[s]) { st.read[s] = 1; earn(2); toast(t('got', 2)); } }, turn(s) { hush(); act.read(s); }, speak,
+  found(v) { const f = Q.list.find(f => f.id === +v); keep(); if (f) openFound(f); }, reopen: () => openFound(page), idea(w) { look(w); show('book'); top0(); }, morefish: () => next(Q.run), again1: () => look(Q.q),
+  read(s) { keep(); page = s; show('book'); top0(); if (!st.read[s]) { st.read[s] = 1; earn(2); toast(t('got', 2)); } }, turn(s) { hush(); act.read(s); }, speak,
   mode(v) { st.mode = v; save(); show('play'); if (v === 'follow' && innerWidth < 760) show(null); }, feedall() { T.feedAll(); if (innerWidth < 760) show(null); }, showall() { if (innerWidth < 760) show(null); st.fish.forEach((f, i) => setTimeout(() => T.trick(f.id), i * 110)); },
   game(g) { if (g === 'quiz') return startQuiz(); const ids = st.fish.map(f => f.id); setup.g = g; if (!ids.includes(setup.a)) setup.a = ids[0]; if (!ids.includes(setup.b) || setup.b === setup.a) setup.b = ids.find(i => i !== setup.a); show('setup'); },
   players(n) { setup.n = +n; if (setup.b === setup.a || !by(setup.b)) setup.b = st.fish.find(f => f.id !== setup.a)?.id; show('setup'); }, choose(v) { const [k, id] = v.split(':'); setup[k] = +id; if (setup.a === setup.b) setup.b = st.fish.find(f => f.id !== setup.a)?.id; show('setup'); }, start: () => startGame(setup.g),
