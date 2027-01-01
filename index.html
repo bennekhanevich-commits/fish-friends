@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fish friends</title>
+<meta name="claude:search" content="A fish tank game. Choose any of 16 kinds of fish, keep up to 24 together, feed them and watch their tricks. Read true facts about every fish, and play a snack chase, a fish race for one or two players, hide and seek and a quiz. Bright underwater scene, in English and Hebrew. A virtual aquarium or pet fish game.">
+<meta name="description" content="Choose your fish, read about them and play with them. Free, for phone and computer, in English and Hebrew.">
+<meta property="og:title" content="Fish friends"><meta property="og:description" content="Choose your fish, read about them and play with them.">
+<meta name="theme-color" content="#0b86a8">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="tank"></canvas>
+<header id="top"></header>
+<p id="hint"></p>
+<div id="card" role="group"></div>
+<nav id="nav"></nav>
+<section class="sheet" id="sheet" role="dialog" aria-labelledby="sheet-title" tabindex="-1" inert></section>
+<div id="hud" hidden></div>
+<div id="toast" role="status"></div>
+<div id="result" hidden role="dialog" aria-modal="true" aria-labelledby="res-title"></div>
+<noscript>This game needs JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

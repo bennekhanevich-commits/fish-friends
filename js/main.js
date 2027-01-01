@@ -1,0 +1,142 @@
+import { FISH, IDS } from './data.js';
+import { st, save, saveNow, load, newFish, MAX } from './state.js';
+import { t, tx, setLang } from './strings.js';
+import { still, decorStill, DECOR, THEMES } from './art.js';
+import * as T from './tank.js';
+import { dash, race, hide } from './games.js';
+import { sfx } from './sound.js';
+
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const P = { fish: '<path d="M3 7c2 2 3 3 4 5-1 2-2 3-4 5 5 0 6-1 8-1 5 0 9-2 10-4-1-2-5-4-10-4-2 0-3-1-8-1z"/><path d="M16.500 11h.01"/>', book: '<path d="M12 6c-2-1.500-5-2-9-2v14c4 0 7 .5 9 2 2-1.500 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14"/>', play: '<path d="M7 4l13 8-13 8z"/>', tank: '<path d="M3 5h18v15H3zM3 9c3 2 6-2 9 0s6-2 9 0M8 20v-4M15 20v-6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', back: '<path d="M15 5l-7 7 7 7"/>', fwd: '<path d="M9 5l7 7-7 7"/>', on: '<path d="M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 010 6M19 6.500a8 8 0 010 11"/>', off: '<path d="M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4"/>' };
+const ic = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`, pic = (sp, w = 150) => `<canvas data-pic="${sp}" data-w="${w}"></canvas>`;
+const rtl = () => document.documentElement.dir === 'rtl', count = sp => st.fish.filter(f => f.sp === sp).length, by = id => st.fish.find(f => f.id === id);
+const paint = el => el.querySelectorAll('canvas[data-pic],canvas[data-dec]').forEach(c => { const s = c.dataset.pic ? still(c.dataset.pic, +c.dataset.w, c.dataset.sh) : decorStill(c.dataset.dec); c.width = s.width; c.height = s.height; c.getContext('2d').drawImage(s, 0, 0); });
+// Redraw a panel but keep the scroll position and the focused button.
+function fill(el, html) { const k = el.contains(document.activeElement) && document.activeElement.dataset.k, y = el.querySelector('.in')?.scrollTop; el.innerHTML = html; paint(el); const i = el.querySelector('.in'); if (i && y) i.scrollTop = y; if (k) el.querySelector(`[data-k="${k}"]`)?.focus({ preventScroll: true }); }
+
+let view = null, page = null, sel = null, toastT, setup = { n: 1, a: null, b: null }, opener = null, quiz = null, stopGame = null;
+const btn = (act, label, { cls = '', v = '', press, dis, k = act + v, aria } = {}) => `<button class="${cls}" data-act="${act}" data-v="${v}" data-k="${k}"${press === undefined ? '' : ` aria-pressed="${press}"`}${dis ? ' disabled' : ''}${aria ? ` aria-label="${esc(aria)}"` : ''}>${label}</button>`;
+
+function chrome() {
+  $('top').innerHTML = `<h1>${t('title')}</h1><span class="pearls" aria-label="${st.pearls} ${t('pearls')}">${st.pearls}</span>${btn('sound', ic(st.sound ? 'on' : 'off'), { aria: t('sound'), press: undefined })}${btn('lang', t('lang'))}`;
+  $('top').querySelector('[data-act=sound]').setAttribute('aria-pressed', st.sound); $('top').querySelector('[data-act=sound]').style.cssText = 'background:rgba(5,58,84,.82);color:#fff';
+  $('nav').innerHTML = [['fish', 'myfish'], ['book', 'book'], ['play', 'play'], ['tank', 'tank']].map(([v, n]) => `<button data-act="open" data-v="${v}" aria-expanded="${view === v || (v === 'play' && view === 'setup')}">${ic(v)}${t(n)}</button>`).join('');
+  document.title = t('title'); $('tank').setAttribute('aria-label', t('hint'));
+}
+function toast(msg, undo) { clearTimeout(toastT); $('toast').innerHTML = `<span>${esc(msg)}</span>${undo ? `<button>${t('undo')}</button>` : ''}`; if (undo) $('toast').lastChild.onclick = () => { $('toast').innerHTML = ''; undo(); }; toastT = setTimeout(() => { $('toast').innerHTML = ''; }, undo ? 6000 : 2600); }
+function earn(n) { st.pearls += n; save(); chrome(); }
+
+const views = {
+  fish: () => [t('myfish'), `<p>${t('choose', MAX, st.fish.length)}</p>${st.fish.length ? `<div class="chips">${st.fish.map(f => btn('pick', pic(f.sp, 44) + `<bdi>${esc(f.name)}</bdi>`, { v: f.id })).join('')}</div>` : `<p>${t('empty')}</p>`}
+    <div class="acts2" style="margin-bottom:14px">${btn('surprise', t('surprise'), { dis: st.fish.length >= MAX })}${btn('clear', t('clear'), { dis: !st.fish.length })}</div>
+    <div class="grid">${IDS.map(s => { const n = count(s), nm = tx(FISH[s].name); return `<div class="fc ${n ? 'has' : ''}">${btn('read', pic(s) + `<b>${nm}</b>`, { cls: 'pic', v: s, aria: `${t('read')}: ${nm}` })}<div class="step">${btn('less', '−', { v: s, dis: !n, aria: `${t('remove')}: ${nm}` })}<span>${n}</span>${btn('more', '+', { cls: 'go', v: s, dis: st.fish.length >= MAX, aria: `${t('add')}: ${nm}` })}</div></div>`; }).join('')}</div>`],
+  book: () => {
+    if (!page) return [t('book'), `<p>${t('readof', Object.keys(st.read).length, IDS.length)}</p><div class="grid">${IDS.map(s => `<div class="fc ${st.read[s] ? 'has' : ''}">${btn('read', pic(s) + `<b>${tx(FISH[s].name)}</b>`, { cls: 'pic', v: s })}</div>`).join('')}</div>`];
+    const f = FISH[page], i = IDS.indexOf(page), n = IDS.length;
+    return [t('book'), `<article class="art"><div class="hero">${pic(page, 330)}</div><h2>${tx(f.name)}</h2><em lang="la" dir="ltr">${f.sci}</em>
+      <div class="acts2">${btn('add1', t('add' + 'tank'), { cls: 'go', v: page, dis: st.fish.length >= MAX })}${'speechSynthesis' in window ? btn('speak', t(speaking ? 'stop' : 'listen')) : `<span></span>`}</div><p>${t('intank', count(page))}</p>
+      <dl>${['size', 'life', 'home', 'food', 'pals'].map(k => `<dt>${t(k)}</dt><dd>${tx(f[k])}</dd>`).join('')}</dl><h3>${t('didyou')}</h3><ul>${f.facts.map(x => `<li>${tx(x)}</li>`).join('')}</ul>
+      <div class="acts2">${btn('turn', t('prev'), { v: IDS[(i + n - 1) % n], k: 'prev' })}${btn('turn', t('next'), { v: IDS[(i + 1) % n], k: 'next' })}</div></article>`, () => { page = null; hush(); show('book'); }];
+  },
+  play: () => {
+    const n = st.fish.length, two = n < 2, g = (k, sp, name, d, dis) => `<button class="game" data-act="game" data-v="${k}" data-k="g${k}"${dis ? ' disabled' : ''}>${pic(sp, 76)}<span><b>${t(name)}</b><span>${t(d)}${st.best[k] ? ` ${t('best', st.best[k])}` : ''}</span></span></button>`, s = i => st.fish[i % Math.max(1, n)]?.sp || IDS[i];
+    return [t('play'), `<h3>${t('together')}</h3>${two ? `<p>${t('need2')}</p>` : ''}<div class="acts2">${['free', 'school', 'circle', 'follow'].map(m => btn('mode', t(m), { v: m, press: st.mode === m, dis: two && (m === 'school' || m === 'circle') })).join('')}${btn('feedall', t('feedall'), { dis: !n })}${btn('showall', t('showall'), { dis: !n })}</div>
+      <h3>${t('games')}</h3>${g('race', s(1), 'race', 'raced', two)}${g('dash', s(0), 'dash', 'dashd', !n)}${g('hide', s(2), 'hide', 'hided', !n)}${g('quiz', 'angler', 'quiz', 'quizd')}`];
+  },
+  setup: () => {
+    const g = setup.g, rows = g === 'race' ? setup.n : 1, pickRow = k => `<h3>${g === 'race' ? t(k === 'a' ? 'p1' : 'p2') : t('who')}</h3><div class="chips">${st.fish.map(f => btn('choose', pic(f.sp, 44) + `<bdi>${esc(f.name)}</bdi>`, { v: `${k}:${f.id}`, press: setup[k] === f.id, dis: rows > 1 && setup[k === 'a' ? 'b' : 'a'] === f.id })).join('')}</div>`;
+    return [t(g), `<p>${t(g + 'd')}</p>${g === 'race' ? `<div class="seg">${btn('players', t('one'), { v: 1, press: setup.n === 1 })}${btn('players', t('two'), { v: 2, press: setup.n === 2 })}</div>` : ''}${pickRow('a')}${rows > 1 ? pickRow('b') : ''}${btn('start', t('start'), { cls: 'go' }).replace('<button', '<button style="width:100%;min-height:58px;font-size:22px"')}`, () => show('play')];
+  },
+  tank: () => [t('tank'), `<h3>${t('water')}</h3><div class="seg">${Object.keys(THEMES).map(k => btn('theme', t(k), { v: k, press: st.theme === k })).join('')}</div><h3>${t('lights')}</h3><div class="seg">${btn('night', t('day'), { v: 0, press: !st.night })}${btn('night', t('night'), { v: 1, press: st.night })}</div>
+    <h3>${t('decor')}</h3><p>${t('decord')} <span class="cost">${st.pearls}</span></p><div class="grid">${Object.keys(DECOR).map(k => `<div class="dec"><canvas data-dec="${k}"></canvas><b>${t(k)}</b>${st.own[k] ? btn('decor', t(st.decor[k] ? 'on' : 'off'), { v: k, press: !!st.decor[k] }) : btn('buy', `<span class="cost">${DECOR[k].cost}</span>`, { v: k, aria: `${t(k)}, ${DECOR[k].cost} ${t('pearls')}` })}</div>`).join('')}</div>`],
+};
+let backFn = null;
+function show(v) {
+  const was = view, sheet = $('sheet'); view = v; if (!v) { sheet.classList.remove('open'); sheet.inert = true; document.body.classList.remove('withsheet'); page = null; hush(); chrome(); T.swimArea(); opener?.isConnected && opener.focus?.(); return; }
+  const [title, html, back] = views[v](); backFn = back;
+  fill(sheet, `<header>${back ? btn('back', ic(rtl() ? 'fwd' : 'back'), { cls: 'icon', aria: t('back') }) : ''}<h2 id="sheet-title">${title}</h2>${btn('close', ic('x'), { cls: 'icon', aria: t('close') })}</header><div class="in">${html}</div>`);
+  sheet.inert = false; sheet.classList.add('open'); document.body.classList.add('withsheet'); $('hint').classList.add('gone'); if (was !== v) { closeCard(); sheet.focus({ preventScroll: true }); sheet.querySelector('.in').scrollTop = 0; } chrome(); T.swimArea();
+}
+const top0 = () => { const i = $('sheet').querySelector('.in'); if (i) i.scrollTop = 0; };
+
+// ---- One fish --------------------------------------------------------------
+function card(id) {
+  sel = id; T.select(id); const f = by(id), c = $('card'); if (!f) return closeCard();
+  fill(c, `<div class="row">${pic(f.sp, 66)}<input id="fishname" data-k="nm" maxlength="14" value="${esc(f.name)}" aria-label="${t('name')}" autocomplete="off" enterkeyhint="done">${btn('closecard', ic('x'), { cls: 'icon', aria: t('close') })}</div><div class="bars"><div>${t('tummy')}<div class="bar"><i></i></div></div><div>${t('joy')}<div class="bar j"><i></i></div></div></div>
+    <div class="acts">${btn('feed', t('feed'))}${btn('trick', t('trick'))}${btn('read', t('read'), { v: f.sp })}${btn('be', t('be'), { cls: 'go' })}</div>`);
+  c.classList.add('open'); bars();
+}
+function bars() { const f = by(sel), b = $('card').querySelectorAll('.bar i'); if (f && b.length) { b[0].style.width = f.food + '%'; b[1].style.width = f.joy + '%'; } }
+function closeCard() { sel = null; T.select(null); $('card').classList.remove('open'); $('card').innerHTML = ''; }
+$('card').addEventListener('input', e => { const f = by(sel); if (f && e.target.id === 'fishname') { f.name = e.target.value.trim() || tx(FISH[f.sp].name).slice(0, 14); save(); } });
+$('card').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+setInterval(() => { bars(); if (!T.inGame()) save(); }, 1500);
+
+// ---- Reading aloud ---------------------------------------------------------
+let speaking = false;
+function hush() { if (speaking) { speaking = false; speechSynthesis.cancel(); } }
+function speak() { if (speaking) { hush(); return show('book'); } const f = FISH[page], u = new SpeechSynthesisUtterance([f.name, ...f.facts].map(tx).join('. ')); u.lang = rtl() ? 'he-IL' : 'en-US'; u.rate = .92; u.onend = u.onerror = () => { if (speaking) { speaking = false; if (view === 'book' && page) show('book'); } }; speechSynthesis.cancel(); speaking = true; speechSynthesis.speak(u); show('book'); }
+
+// ---- Games -----------------------------------------------------------------
+const heart = lost => `<svg class="h ${lost ? 'lost' : ''}" viewBox="0 0 24 24"><path d="M12 21C4 15 2 11 2 8a5 5 0 0110-2 5 5 0 0110 2c0 3-2 7-10 13z"/></svg>`;
+const hudTop = html => `<div class="bar1">${html}<button data-act="quit" aria-label="${t('quit')}">${ic('x')}</button></div>`;
+function startGame(g) {
+  const me = by(setup.a) || st.fish[0]; if (!me) return show('fish'); show(null); closeCard(); document.body.classList.add('playing'); $('hint').classList.add('gone'); const hud = $('hud'); hud.hidden = false; document.activeElement?.blur?.(); let ended = false;
+  const end = (fn) => (...a) => { if (!ended) { ended = true; leave(); fn(...a); } }; stopGame = () => { ended = true; leave(); };
+  if (g === 'dash') {
+    const draw = (s, l) => { hud.querySelector('#sc').textContent = s; hud.querySelector('#lv').innerHTML = [0, 1, 2].map(i => heart(i >= l)).join(''); };
+    hud.innerHTML = hudTop('<span id="sc"></span><span id="lv"></span>') + `<div id="tip">${t('dashtip')}</div>`; setTimeout(() => $('tip')?.remove(), 4500);
+    T.setGame(dash(me, draw, end((s, p) => result(g, me.sp, t('over'), s, p))));
+  } else if (g === 'hide') {
+    hud.innerHTML = hudTop('<span id="sc"></span><span id="rd"></span>'); T.setGame(hide(me, (m, r) => { if (ended) return; $('sc').textContent = m; $('rd').textContent = t('round', r); }, end((s, p) => result(g, me.sp, t('over'), s, p))));
+  } else {
+    const two = setup.n === 2, ps = two ? [me, by(setup.b)] : [me], rest = st.fish.filter(f => !ps.includes(f)).sort(() => Math.random() - .5).slice(0, (innerHeight < 480 ? 3 : 4) - ps.length);
+    hud.innerHTML = hudTop('') + `<div id="count" aria-live="polite"></div><div id="pads">${ps.map((p, i) => `<button data-pad="${i}"><bdi>${esc(p.name)}</bdi><small>${t('tap')}</small></button>`).join('')}</div>`;
+    const game = race(ps, rest, c => { $('count').textContent = c; }, end(r => { const mine = r.human >= 0; result(g, r.d.sp, t('won', r.d.name), null, mine ? 5 : 2); }));
+    T.setGame(game); hud.querySelectorAll('[data-pad]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); game.tap(+b.dataset.pad); })); if (matchMedia('(hover:hover)').matches) toast(t(two ? 'keys' : 'keys1'));
+  }
+}
+function leave() { T.setGame(null); stopGame = null; $('hud').hidden = true; $('hud').innerHTML = ''; document.body.classList.remove('playing'); T.resize(); }
+function result(g, sp, title, score, pearls) {
+  if (score !== null && score > (st.best[g] || 0)) st.best[g] = score; earn(pearls);
+  box(`<div class="box">${pic(sp, 210)}<h2 id="res-title">${esc(title)}</h2>${score === null ? '' : `<p>${t('scored', score)}. ${t('best', st.best[g] || 0)}</p>`}<span class="pearls">${t('got', pearls)}</span><div class="acts2">${btn('done', t('done'))}${btn('again', t('again'), { cls: 'go', v: g })}</div></div>`);
+}
+function box(html) { const r = $('result'); r.hidden = false; r.innerHTML = html; paint(r); for (const id of ['top', 'nav', 'card']) $(id).inert = true; r.querySelector('.go,.opts button')?.focus({ preventScroll: true }); }
+function unbox() { $('result').hidden = true; $('result').innerHTML = ''; for (const id of ['top', 'nav', 'card']) $(id).inert = false; }
+const mix = a => { a = [...a]; for (let i = a.length; i-- > 1;) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function startQuiz() { show(null); closeCard(); quiz = { i: 0, ok: 0, qs: mix(IDS).slice(0, 6).map((a, i) => ({ a, sh: i % 2 === 1, o: mix([a, ...mix(IDS.filter(x => x !== a)).slice(0, 3)]) })) }; ask(); }
+function ask(pick) {
+  const q = quiz.qs[quiz.i], f = FISH[q.a], done = pick !== undefined;
+  box(`<div class="box quiz"><div class="hd"><span>${t('qof', quiz.i + 1, quiz.qs.length)}</span>${btn('done', ic('x'), { cls: 'icon', aria: t('close') })}</div>${q.sh ? `<canvas class="sh" data-pic="${q.a}" data-w="240"${done ? '' : ' data-sh="#02202f"'}></canvas>` : ''}<h2 id="res-title">${q.sh ? t('shadow') : tx(f.clue)}</h2>
+    <div class="opts">${q.o.map(o => btn('answer', (q.sh ? '' : pic(o, 130)) + `<span>${tx(FISH[o].name)}</span>`, { v: o, dis: done, cls: done ? (o === q.a ? 'ok' : o === pick ? 'no' : '') : '' })).join('')}</div>
+    <p class="ans" role="status">${done ? `${t(pick === q.a ? 'right' : 'wrong', tx(f.name))} ${tx(f.facts[0])}` : ''}</p>${done ? btn('nextq', t(quiz.i < quiz.qs.length - 1 ? 'nextq' : 'finish'), { cls: 'go' }).replace('<button', '<button style="width:100%;margin-top:12px"') : ''}</div>`);
+  if (done) $('result').querySelector('.go').scrollIntoView({ block: 'nearest' });
+}
+
+// ---- Every button ----------------------------------------------------------
+function addFish(s) { if (st.fish.length >= MAX) return toast(t('full')); st.fish.push(newFish(s)); T.sync(); sfx.drop(); save(); }
+const act = {
+  open(v, b) { if (view === v || (v === 'play' && view === 'setup')) return show(null); page = null; opener = b; show(v); opener = $('nav').querySelector(`[data-v=${v}]`); }, close: () => show(null), back: () => { backFn?.(); top0(); }, closecard: closeCard,
+  sound() { st.sound = !st.sound; save(); chrome(); sfx.tap(); }, lang() { st.lang = st.lang === 'he' ? 'en' : 'he'; setLang(st.lang); save(); hush(); chrome(); if (view) show(view); if (sel) card(sel); if (!$('hint').classList.contains('gone')) $('hint').textContent = t('hint'); T.swimArea(); },
+  more(s) { addFish(s); show('fish'); }, less(s) { const i = st.fish.map(f => f.sp).lastIndexOf(s); if (i < 0) return; const [f] = st.fish.splice(i, 1); after(); toast(`${f.name}: ${t('bye')}`, () => { if (st.fish.length < MAX) st.fish.splice(i, 0, f); after(); }); },
+  clear() { const old = st.fish; st.fish = []; after(); toast(t('empty'), () => { st.fish = [...old, ...st.fish].slice(0, MAX); after(); }); }, surprise() { const n = Math.min(5, MAX - st.fish.length); mix(IDS).slice(0, n).forEach(addFish); show('fish'); },
+  pick(v) { show(null); card(+v); }, add1(s) { addFish(s); show('book'); },
+  read(s) { page = s; show('book'); top0(); if (!st.read[s]) { st.read[s] = 1; earn(2); toast(t('got', 2)); } }, turn(s) { hush(); act.read(s); }, speak,
+  mode(v) { st.mode = v; save(); show('play'); if (v === 'follow' && innerWidth < 760) show(null); }, feedall() { T.feedAll(); if (innerWidth < 760) show(null); }, showall() { if (innerWidth < 760) show(null); st.fish.forEach((f, i) => setTimeout(() => T.trick(f.id), i * 110)); },
+  game(g) { if (g === 'quiz') return startQuiz(); const ids = st.fish.map(f => f.id); setup.g = g; if (!ids.includes(setup.a)) setup.a = ids[0]; if (!ids.includes(setup.b) || setup.b === setup.a) setup.b = ids.find(i => i !== setup.a); show('setup'); },
+  players(n) { setup.n = +n; if (setup.b === setup.a || !by(setup.b)) setup.b = st.fish.find(f => f.id !== setup.a)?.id; show('setup'); }, choose(v) { const [k, id] = v.split(':'); setup[k] = +id; if (setup.a === setup.b) setup.b = st.fish.find(f => f.id !== setup.a)?.id; show('setup'); }, start: () => startGame(setup.g),
+  theme(v) { st.theme = v; T.repaint(); save(); show('tank'); }, night(v) { st.night = v === '1'; save(); show('tank'); }, decor(k) { if (st.decor[k]) delete st.decor[k]; else st.decor[k] = 1; T.repaint(); save(); show('tank'); },
+  buy(k) { const c = DECOR[k].cost; if (st.own[k]) return; if (st.pearls < c) { sfx.no(); return toast(t('need', c - st.pearls)); } st.pearls -= c; st.own[k] = st.decor[k] = 1; sfx.win(); T.repaint(); save(); show('tank'); },
+  feed: () => T.feedOne(sel), trick: () => T.trick(sel), be() { setup.a = sel; startGame('dash'); },
+  quit: () => stopGame?.(), done() { unbox(); quiz = null; }, again(g) { unbox(); g === 'quiz' ? startQuiz() : startGame(g); },
+  answer(v) { const ok = v === quiz.qs[quiz.i].a; if (ok) quiz.ok++; ok ? sfx.win() : sfx.no(); ask(v); }, nextq() { if (++quiz.i < quiz.qs.length) return ask(); const n = quiz.ok, a = quiz.qs[0].a; quiz = null; result('quiz', a, t('over'), n, n * 2); },
+};
+function after() { T.sync(); save(); if (view === 'fish' || view === 'play') show(view); if (sel && !by(sel)) closeCard(); }
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) { if (b.closest('.sheet,#nav,#card')) sfx.tap(); act[b.dataset.act](b.dataset.v, b); } });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (stopGame) stopGame(); else if (!$('result').hidden) act.done(); else if (view) show(null); else closeCard(); });
+T.setPick(id => { $('hint').classList.add('gone'); if (view) show(null); id ? card(id) : closeCard(); });
+addEventListener('pagehide', saveNow); document.addEventListener('visibilitychange', () => document.hidden && saveNow());
+
+load(); setLang(st.lang); chrome(); $('hint').textContent = t('hint'); setTimeout(() => $('hint').classList.add('gone'), 12000); T.begin(); window.__fish = { st, T, startGame: g => act.game(g) };
+document.addEventListener('gesturestart', e => e.preventDefault());
+if ('serviceWorker' in navigator && /github\.io$|^localhost$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});

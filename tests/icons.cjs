@@ -1,0 +1,3 @@
+// Draws the app icons: node tests/icons.cjs (needs the page on localhost:8123)
+const { chromium } = require('playwright');
+(async () => { const b = await chromium.launch(); for (const s of [192, 512]) { const p = await b.newPage({ viewport: { width: s, height: s } }); await p.goto('http://localhost:8123/manifest.webmanifest'); await p.setContent('<body style="margin:0">'); await p.evaluate(async s => { const a = await import('http://localhost:8123/js/art.js'), c = a.backdrop(s, s, 1, 'reef', {}, s * .84); a.drawFish(c.getContext('2d'), 'clown', s * .5, s * .5, s * .74, { t: 1, tilt: -.12 }); document.body.append(c); }, s); await p.screenshot({ path: `icons/icon-${s}.png` }); } await b.close(); })();

@@ -1,0 +1,23 @@
+const S = {
+  title: ['Fish friends', 'חברים דגים'], myfish: ['My fish', 'הדגים שלי'], book: ['Fish book', 'ספר הדגים'], play: ['Play', 'משחקים'], tank: ['Tank', 'אקווריום'],
+  hint: ['Tap the water to feed. Tap a fish to play with it.', 'נוגעים במים כדי להאכיל. נוגעים בדג כדי לשחק איתו.'], close: ['Close', 'סגירה'], back: ['Back', 'חזרה'], sound: ['Sound', 'צליל'], lang: ['עברית', 'English'], pearls: ['pearls', 'פנינים'],
+  choose: ['Choose as many as you like, up to {0}. You have {1}.', 'בוחרים כמה שרוצים, עד {0}. יש לך {1}.'], read: ['Read', 'לקרוא'], add: ['Add one', 'להוסיף אחד'], remove: ['Remove one', 'להוריד אחד'], full: ['The tank is full.', 'האקווריום מלא.'], empty: ['The tank is empty. Add a fish!', 'האקווריום ריק. אפשר להוסיף דג!'],
+  clear: ['Empty the tank', 'לרוקן את האקווריום'], surprise: ['Surprise me', 'הפתעה'], undo: ['Undo', 'ביטול'],
+  readof: ['You have read about {0} of {1}. Each new fish gives 2 pearls.', 'קראת על {0} מתוך {1}. כל דג חדש נותן 2 פנינים.'], size: ['Size', 'גודל'], life: ['Lives for', 'חי'], home: ['Home', 'בית'], food: ['Food', 'אוכל'], pals: ['With others', 'עם אחרים'], listen: ['Read aloud', 'להקריא'], stop: ['Stop', 'לעצור'], addtank: ['Add to my tank', 'להוסיף לאקווריום'], intank: ['{0} in my tank', '{0} באקווריום שלי'], prev: ['Previous', 'הקודם'], next: ['Next', 'הבא'], didyou: ['Did you know?', 'הידעת?'],
+  together: ['All my fish together', 'כל הדגים ביחד'], need2: ['Add a second fish to unlock these.', 'כדי לפתוח את אלה מוסיפים דג שני.'],
+  free: ['Swim free', 'שחייה חופשית'], school: ['Swim as a school', 'שחייה בלהקה'], follow: ['Follow my finger', 'אחרי האצבע'], circle: ['Dance in a circle', 'ריקוד במעגל'], feedall: ['Feed everyone', 'להאכיל את כולם'], showall: ['Everyone do a trick', 'טריק של כולם'],
+  games: ['Games', 'משחקים'], dash: ['Snack dash', 'מרדף החטיפים'], dashd: ['Be your fish. Eat shrimp, dodge jellyfish and plastic bags.', 'הופכים לדג. אוכלים חסילונים ומתחמקים ממדוזות ומשקיות ניילון.'], race: ['Fish race', 'מרוץ דגים'], raced: ['Race your own fish. One or two players.', 'מתחרים עם הדגים שלך. שחקן אחד או שניים.'], quiz: ['Who am I?', 'מי אני?'], quizd: ['Clues and shadows. 6 questions.', 'רמזים וצלליות. 6 שאלות.'],
+  hide: ['Hide and seek', 'מחבואים'], hided: ['Remember which bubble hides your fish.', 'זוכרים באיזו בועה הדג שלך מתחבא.'],
+  best: ['Best: {0}', 'שיא: {0}'], who: ['Which fish are you?', 'איזה דג יהיה שלך?'], p1: ['Player 1', 'שחקן 1'], p2: ['Player 2', 'שחקן 2'], one: ['1 player', 'שחקן אחד'], two: ['2 players', 'שני שחקנים'], start: ['Start', 'להתחיל'], tap: ['Tap fast!', 'להקיש מהר!'], keys: ['Keyboard: A for player 1, L for player 2', 'במקלדת: A לשחקן 1, L לשחקן 2'], keys1: ['Keyboard: Space', 'במקלדת: רווח'],
+  dashtip: ['Move your finger or mouse, or use the arrow keys', 'מזיזים את האצבע או העכבר, או משתמשים בחיצים'], won: ['{0} wins!', '{0} במקום הראשון!'], over: ['Good swim!', 'שחייה יפה!'], scored: ['Score: {0}', 'ניקוד: {0}'], got: ['+{0} pearls', '+{0} פנינים'], again: ['Play again', 'עוד פעם'], done: ['Back to the tank', 'חזרה לאקווריום'], quit: ['Stop the game', 'לעצור את המשחק'],
+  shadow: ['Whose shadow is this?', 'של מי הצללית?'], right: ['Yes! That is the {0}.', 'נכון! זה {0}.'], wrong: ['This one is the {0}.', 'התשובה היא {0}.'], nextq: ['Next question', 'לשאלה הבאה'], finish: ['See my score', 'לניקוד שלי'], qof: ['Question {0} of {1}', 'שאלה {0} מתוך {1}'],
+  watch: ['Watch {0} closely', 'עוקבים אחרי {0}'], find: ['Where is {0}?', 'איפה {0}?'], round: ['Round {0}', 'סיבוב {0}'],
+  feed: ['Feed', 'להאכיל'], trick: ['Trick', 'טריק'], be: ['Be this fish', 'להיות הדג'], name: ['Name', 'שם'], tummy: ['Full tummy', 'שובע'], joy: ['Happy', 'שמחה'], bye: ['Take out', 'להוציא'],
+  water: ['Water', 'מים'], reef: ['Coral reef', 'שונית'], river: ['River', 'נהר'], deep: ['Deep sea', 'ים עמוק'], lights: ['Lights', 'אור'], day: ['Day', 'יום'], night: ['Night', 'לילה'], decor: ['Decorations', 'קישוטים'], decord: ['Earn pearls in the games and the fish book.', 'מרוויחים פנינים במשחקים ובספר הדגים.'],
+  coral: ['Coral', 'אלמוגים'], anemone: ['Anemone', 'שושנת ים'], chest: ['Treasure', 'אוצר'], castle: ['Castle', 'טירה'], volcano: ['Volcano', 'הר געש'], arch: ['Stone arch', 'קשת אבן'], ship: ['Sunken ship', 'ספינה טרופה'], on: ['In the tank', 'באקווריום'], off: ['Put in', 'לשים'], need: ['You need {0} more pearls.', 'חסרות עוד {0} פנינים.'], yum: ['Yum!', 'טעים!'],
+};
+let L = 0;
+export const setLang = l => { L = l === 'he' ? 1 : 0; document.documentElement.lang = l; document.documentElement.dir = L ? 'rtl' : 'ltr'; };
+export const t = (k, ...a) => S[k][L].replace(/\{(\d)\}/g, (_, i) => a[i]);
+export const tx = pair => pair[L];
+export const langIx = () => L;
