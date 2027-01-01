@@ -111,6 +111,10 @@ function foundPage(f) {
     <dl>${row('enname', f.en && f.en !== f.name && `<bdi>${esc(f.en)}</bdi>`)}${row('family', i.family && `<bdi>${esc(i.family)}</bdi>`)}${row('state', f.extinct ? t('gone') : raw('iucn')[i.status])}${row('seen', f.seen ? t('seenn', f.seen.toLocaleString()) : '')}</dl>${eats(i.menu)}`}</article>`;
 }
 // ---- Bringing a searched fish to the tank ----------------------------------
+// Kind words while the player waits. A new line comes every few seconds, never the same one twice in a row.
+let said = -1;
+const kind = () => { const l = raw('cheer'); let i; do i = Math.random() * l.length | 0; while (i === said); said = i; return l[i]; }, cheer = () => `<p class="cheer">${kind()}</p>`;
+setInterval(() => { const c = document.querySelector('.cheer'); if (c) c.outerHTML = cheer(); }, 4500);
 let mk = null;
 const findFish = id => Q.list.find(f => f.id === +id) || (page?.id === +id ? page : null) || FISH[key(id)]?.wild;
 async function make(f) {
@@ -122,7 +126,7 @@ async function nextPic(m) { m.state = 'busy'; maker(); const p = await m.pics.ne
 function maker() {
   const m = mk, s = m.state; if (!m) return;
   box(`<div class="box maker"><div class="hd"><h2 id="res-title"><bdi>${esc(m.f.name)}</bdi></h2>${btn('done', ic('x'), { cls: 'icon', aria: t('close') })}</div><div class="hero stage${s === 'busy' ? ' busy' : ''}">${m.pic ? '<canvas id="mk" width="720" height="540"></canvas>' : m.f.photo && s === 'busy' ? `<img src="${esc(size(m.f.photo, 'medium'))}" alt="">` : ''}</div>
-    <p role="status">${s === 'busy' ? `${t('working')}<br><span id="mkn">${t(m.tries ? 'trying' : 'first', m.tries)}</span>` : t(s === 'ready' ? (m.pic.bubble ? 'bubbled' : 'ready') : s === 'none' ? 'nopic' : 'cutfail')}</p>${s === 'busy' ? '<div class="bar run"><i></i></div>' : ''}
+    <p role="status">${s === 'busy' ? `${t('working')}<br><span id="mkn">${t(m.tries ? 'trying' : 'first', m.tries)}</span>` : t(s === 'ready' ? (m.pic.bubble ? 'bubbled' : 'ready') : s === 'none' ? 'nopic' : 'cutfail')}</p>${s === 'busy' ? '<div class="bar run"><i></i></div>' + cheer() : ''}
     ${s === 'ready' ? `<small class="by">${photoBy(m.pic.photo)}</small><div class="acts2">${btn('turnit', t('turnit'))}${btn('otherpic', t('other'))}</div>${btn('addit', t('addit'), { cls: 'go wide' })}` : s === 'error' ? btn('remakeit', t('retry'), { cls: 'go wide' }) : ''}</div>`);
   if (s === 'ready') swim();
 }
@@ -226,8 +230,10 @@ addEventListener('pagehide', saveNow); document.addEventListener('visibilitychan
 
 await loadWild(); load(); setLang(st.lang); document.title = t('title');
 async function begin() {
-  const b = $('boot'); b.innerHTML = `<h1>${t('title')}</h1><p>${t('loading')}</p><div class="bar"><i></i></div>`;
+  const from = performance.now();
+  const b = $('boot'); b.innerHTML = `<h1>${t('title')}</h1>${cheer()}<p>${t('loading')}</p><div class="bar"><i></i></div>`;
   try { await loadPictures(n => { b.querySelector('i').style.width = n * 100 + '%'; }); } catch { b.innerHTML = `<h1>${t('title')}</h1><p>${t('failed')}</p><button class="go">${t('retry')}</button>`; b.querySelector('button').onclick = begin; return; }
+  await new Promise(ok => setTimeout(ok, from + 1800 - performance.now())); // long enough to read the kind words
   b.remove(); chrome(); $('hint').textContent = t('hint'); setTimeout(() => $('hint').classList.add('gone'), 12000); T.begin(); window.__fish = { st, T };
 }
 begin();
